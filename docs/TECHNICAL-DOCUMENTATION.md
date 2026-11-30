@@ -1,9 +1,9 @@
 # Fitness Dashboard — Teknik Doküman
 
 **Proje:** Fitness Dashboard (Antrenman Paneli)  
-**Sürüm:** 1.2.0  
+**Sürüm:** 1.2.1<br>
 **Dil:** Türkçe  
-**Son Güncelleme:** 16 Kasım 2026
+**Son Güncelleme:** 30 Kasım 2026
 
 ---
 
@@ -395,6 +395,7 @@ React bileşenleri verileri görüntüler
 
 | Sürüm | Tarih | Değişiklik |
 |-------|-------|------------|
+| 1.2.1 | 2026-11-30 | Bağlantı ekranı ve ayarlar akışı iyileştirildi; yerel Origin izinleri güncellendi; yükleme ekranları ortalandı; dashboard sekmeleri responsive gruplara ayrıldı. |
 | 1.2.0 | 2026 | Mevcut stabil sürüm |
 | — | — | Güvenlik testleri eklendi (`test:security`) |
 | — | — | Tasarım tokenları eklendi (`design-tokens.css`) |
