@@ -296,19 +296,37 @@ export default function Dashboard({
     { label: 'HRV', value: formatMetricValue(latestWellness.hrv ?? latestWellness.hrvSDNN), unit: 'ms', color: '#8b5cf6' },
   ]
 
-  const tabs = [
-    { id: 'overview', label: 'Özet' },
-    { id: 'ai-coach', label: '🤖 AI Koç' },
-    { id: 'heatmap', label: 'Isı Haritası' },
-    { id: 'predictions', label: 'Yarış Tahminleri' },
-    { id: 'news', label: 'Haberler' },
-    { id: 'watch', label: 'Akıllı Saat' },
-    { id: 'calendar', label: 'Takvim' },
-    { id: 'distribution', label: 'Dağılım' },
-    { id: 'activities', label: 'Etkinlikler', count: activitiesData.length },
-    { id: 'fitness', label: 'Fitness', count: fitnessHistory.length },
-    { id: 'wellness', label: 'Wellness', count: wellnessData.length },
-    { id: 'local-files', label: 'Yerel Dosyalar', count: uploadedFiles.length },
+  const tabGroups = [
+    {
+      id: 'overview',
+      label: 'Genel bakış',
+      tabs: [
+        { id: 'overview', label: 'Özet' },
+        { id: 'ai-coach', label: '🤖 AI Koç' },
+      ],
+    },
+    {
+      id: 'training',
+      label: 'Antrenman verileri',
+      tabs: [
+        { id: 'heatmap', label: 'Isı Haritası' },
+        { id: 'predictions', label: 'Yarış Tahminleri' },
+        { id: 'watch', label: 'Akıllı Saat' },
+        { id: 'distribution', label: 'Dağılım' },
+        { id: 'activities', label: 'Etkinlikler', count: activitiesData.length },
+        { id: 'fitness', label: 'Fitness', count: fitnessHistory.length },
+        { id: 'wellness', label: 'Wellness', count: wellnessData.length },
+        { id: 'local-files', label: 'Yerel Dosyalar', count: uploadedFiles.length },
+      ],
+    },
+    {
+      id: 'calendar-news',
+      label: 'Takvim ve haberler',
+      tabs: [
+        { id: 'news', label: 'Haberler' },
+        { id: 'calendar', label: 'Takvim' },
+      ],
+    },
   ]
   const activityColumns = [
     {
@@ -425,16 +443,23 @@ export default function Dashboard({
           </header>
 
           <nav className="tabs" aria-label="Veri kategorileri">
-            {tabs.map(tab => (
-              <button
-                key={tab.id}
-                type="button"
-                className={`tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-                aria-pressed={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id)}
-              >
-                {tab.label}{tab.count !== undefined && <span className="badge badge-gray">{tab.count}</span>}
-              </button>
+            {tabGroups.map(group => (
+              <div key={group.id} className="tab-group" role="group" aria-label={group.label}>
+                <span className="tab-group-label" aria-hidden="true">{group.label}</span>
+                <div className="tab-group-items">
+                  {group.tabs.map(tab => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      className={`tab-btn ${activeTab === tab.id ? 'active' : ''}`}
+                      aria-pressed={activeTab === tab.id}
+                      onClick={() => setActiveTab(tab.id)}
+                    >
+                      {tab.label}{tab.count !== undefined && <span className="badge badge-gray">{tab.count}</span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
           </nav>
 
