@@ -54,8 +54,8 @@ export default function OAuthCallback({ onComplete }) {
   if (status === 'loading') {
     return (
       <div className="app-shell">
-        <div className="app-message">
-          <span className="loading-mark" aria-hidden="true">◌</span>
+        <div className="app-message" role="status" aria-live="polite">
+          <span className="loading-mark" aria-hidden="true" />
           <h1>Yönlendiriliyor…</h1>
           <p>Strava ile bağlantı kuruluyor</p>
         </div>
@@ -66,8 +66,8 @@ export default function OAuthCallback({ onComplete }) {
   if (status === 'exchanging') {
     return (
       <div className="app-shell">
-        <div className="app-message">
-          <span className="loading-mark" aria-hidden="true">◌</span>
+        <div className="app-message" role="status" aria-live="polite">
+          <span className="loading-mark" aria-hidden="true" />
           <h1>Bağlantı doğrulanıyor…</h1>
           <p>Lütfen bekleyin</p>
         </div>
@@ -91,7 +91,6 @@ export default function OAuthCallback({ onComplete }) {
   return (
     <div className="app-shell">
       <div className="app-message">
-        <span className="loading-mark" aria-hidden="true">✓</span>
         <h1>Bağlantı başarılı!</h1>
         <p>Yönlendiriliyorsunuz…</p>
       </div>

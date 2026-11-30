@@ -104,8 +104,8 @@ export default function App() {
   if (booting) {
     return (
       <main className="app-shell">
-        <div className="app-message">
-          <span className="loading-mark" aria-hidden="true">◌</span>
+        <div className="app-message" role="status" aria-live="polite">
+          <span className="loading-mark" aria-hidden="true" />
           <h1>Panel hazırlanıyor</h1>
           <p>Bağlantı ayarları okunuyor…</p>
         </div>
@@ -137,7 +137,11 @@ export default function App() {
   return (
     <main className="app-shell">
       {loading && !data.fetchedAt ? (
-        <div className="app-message"><span className="loading-mark" aria-hidden="true">◌</span><h1>Panel hazırlanıyor</h1><p>Intervals.icu verileriniz alınıyor…</p></div>
+        <div className="app-message" role="status" aria-live="polite">
+          <span className="loading-mark" aria-hidden="true" />
+          <h1>Panel hazırlanıyor</h1>
+          <p>Intervals.icu verileriniz alınıyor…</p>
+        </div>
       ) : error && !data.fetchedAt ? (
         <div className="app-message error-message" role="alert">
           <span className="eyebrow">BAĞLANTI SORUNU</span>
