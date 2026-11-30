@@ -26,6 +26,7 @@
     "test:management": "node --test tests/managementPanel.test.js tests/dashboardHeader.test.js",
     "test:desktop": "node --test tests/desktopServer.test.js tests/electronSmoke.test.js",
     "test:packaging": "node --test tests/packaging.test.js",
+    "check:secrets": "node scripts/check-secrets.mjs",
     "test:all": "node --test tests/trainingAnalysis.test.js tests/dashboardData.test.js tests/activityAnalysis.test.js tests/offlineSnapshot.test.js tests/shareableApi.test.js tests/activityAnalysisPowerRemoved.test.js tests/weeklySummary.test.js tests/weeklySummaryDialog.test.js tests/trainingDistribution.test.js tests/labAnalysis.test.js tests/shareableBuild.test.js && node --test tests/serverSecurity.test.js tests/credentialStore.test.js tests/shareLinks.test.js && node --test tests/managementPanel.test.js tests/dashboardHeader.test.js && node --test tests/desktopServer.test.js tests/electronSmoke.test.js && node --test tests/packaging.test.js && vite build",
     "build": "vite build",
     "preview": "vite preview",
