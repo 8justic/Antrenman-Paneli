@@ -21,7 +21,10 @@ let credentialStore = null
 async function createStore() {
   const paths = getCredentialPaths({ rootDir: app.getAppPath() })
   
-  await safeStorage.isAsyncEncryptionAvailable()
+  const encryptionAvailable = await safeStorage.isAsyncEncryptionAvailable()
+  if (!encryptionAvailable) {
+    throw new Error('Güvenli depolama şifreleme (safeStorage) kullanılamıyor.')
+  }
   
   return createCredentialStore({
     filePath: paths.filePath,

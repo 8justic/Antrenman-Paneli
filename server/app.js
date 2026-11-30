@@ -245,6 +245,7 @@ export function createDashboardApp({
       '/api/wellness',
       '/api/fitness',
       '/api/races',
+      '/api/shared/*',
       '/api/activities/*/analysis',
     ]
 
@@ -255,11 +256,6 @@ export function createDashboardApp({
         expiresInDays,
         label,
       })
-      try {
-        const fs = await import('node:fs/promises')
-        await fs.appendFile('/tmp/share-debug.log', `GEN TOKEN: ${token.substring(0, 40)}...\n`, 'utf8')
-      } catch {}
-
       response.json({
         token,
         url,

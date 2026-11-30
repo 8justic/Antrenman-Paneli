@@ -14,13 +14,15 @@ import {
   verifyShareToken,
   checkRouteAllowed,
   parseShareTokenFromUrl,
+  setShareTokenSecret,
 } from '../src/utils/shareLinks.js'
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TEST_KEY = 'c'.repeat(64)
 
-// The secret verifyShareToken uses in Node (no localStorage available)
-const SHARE_TOKEN_SECRET = 'dev-secret-change-in-production'
+// Node tarafında verifyShareToken'ın kullandığı secret (localStorage yok).
+// Sunucu alt sürecine de aynı değeri geçiyoruz ki imzalar eşleşsin.
+const SHARE_TOKEN_SECRET = process.env.SHARE_TOKEN_SECRET || 'dev-secret-change-in-production'
 
 async function getAvailablePort() {
   const server = net.createServer()
@@ -65,6 +67,7 @@ async function startApi(t, env = {}, preCreatedDataDir = null) {
       CLIENT_ORIGIN: 'http://localhost:3000',
       FITNESS_DASHBOARD_DATA_DIR: dataDirectory,
       CREDENTIAL_ENCRYPTION_KEY: TEST_KEY,
+      SHARE_TOKEN_SECRET,
       NODE_ENV: 'test',
       ...env,
     },
@@ -115,6 +118,30 @@ async function writeCredentials(dataDirectory, apiKey = 'test-api-key', athleteI
     JSON.stringify({ version: 1, encrypted: false, apiKey, athleteId }, null, 2),
     { encoding: 'utf8', mode: 0o600 }
   )
+}
+
+// Paylaşılan dashboard isteğinin gerçek Intervals.icu'ya gitmemesi için yerel taklit sunucu.
+async function startFakeIntervalsUpstream(t) {
+  const server = http.createServer((request, response) => {
+    const { pathname } = new URL(request.url, 'http://127.0.0.1')
+    response.setHeader('Content-Type', 'application/json')
+
+    if (pathname === '/api/v1/athlete/i598900') {
+      response.end(JSON.stringify({ id: 'i598900', name: 'Test Athlete' }))
+    } else if (
+      pathname === '/api/v1/athlete/i598900/activities' ||
+      pathname === '/api/v1/athlete/i598900/wellness'
+    ) {
+      response.end('[]')
+    } else {
+      response.statusCode = 404
+      response.end(JSON.stringify({ message: 'not found' }))
+    }
+  })
+  server.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => new Promise(resolve => server.close(resolve)))
+  return server.address().port
 }
 
 // ----- Unit tests for shareLinks utility functions -----
@@ -181,6 +208,20 @@ test('verifyShareToken rejects wrong subject', () => {
   assert.ok(!result.valid)
 })
 
+test('setShareTokenSecret changes the secret used for signing', () => {
+  const customSecret = 'test-secret-for-setter-1234567890'
+  setShareTokenSecret(customSecret)
+  try {
+    const { token } = generateShareToken({ athleteId: 'i598900', expiresInDays: 1 })
+    const payload = jwt.decode(token, customSecret, false, 'HS256')
+    assert.equal(payload.athleteId, 'i598900')
+    assert.ok(verifyShareToken(token).valid)
+    assert.throws(() => jwt.decode(token, SHARE_TOKEN_SECRET, false, 'HS256'))
+  } finally {
+    setShareTokenSecret(SHARE_TOKEN_SECRET)
+  }
+})
+
 test('checkRouteAllowed matches exact and prefix routes', () => {
   const payload = { allowedRoutes: ['/api/dashboard', '/api/activities/*'] }
 
@@ -245,45 +286,53 @@ test('POST /api/share returns 503 when no credentials configured', async t => {
   assert.equal(response.status, 503)
 })
 
-test('GET /api/shared/:token returns dashboard data for valid token', async t => {
+test('GET /api/shared/:token returns dashboard data with default routes', async t => {
   const dataDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'fitness-dashboard-api-share-'))
   await writeCredentials(dataDirectory)
-  const { port } = await startApi(t, {}, dataDirectory)
+  const upstreamPort = await startFakeIntervalsUpstream(t)
+  const { port } = await startApi(t, {
+    INTERVALS_API_BASE_URL: `http://127.0.0.1:${upstreamPort}/api/v1`,
+  }, dataDirectory)
 
-  // First generate a token
+  // Özel routes geçilmez; varsayılan listede /api/shared/* bulunmalı.
   const createResponse = await request({
     port,
     path: '/api/share',
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-    body: JSON.stringify({
-      athleteId: 'i598900',
-      expiresInDays: 30,
-      routes: ['/api/shared/*'],
-    }),
+    body: JSON.stringify({ athleteId: 'i598900', expiresInDays: 30, label: 'Test Paylaşımı' }),
   })
   assert.equal(createResponse.status, 200)
   const token = createResponse.json().token
-  console.log('Generated token:', token.substring(0, 30) + '...')
-  console.log('Token secret used:', SHARE_TOKEN_SECRET)
 
-  // Verify locally first
   const localVerify = verifyShareToken(token)
-  console.log('Local verify result:', localVerify.valid, localVerify.error)
+  assert.equal(localVerify.valid, true, localVerify.error)
 
-  // Now access shared dashboard
-  const response = await request({
+  const response = await request({ port, path: `/api/shared/${token}`, method: 'GET' })
+  assert.equal(response.status, 200, `Beklenmeyen durum: ${response.status}. Body: ${response.body}`)
+  const body = response.json()
+  assert.equal(body.shared, true)
+  assert.equal(body.sharedBy, 'i598900')
+  assert.equal(body.athlete.name, 'Test Athlete')
+})
+
+test('GET /api/shared/:token rejects tokens without shared route permission', async t => {
+  const dataDirectory = await fs.mkdtemp(path.join(os.tmpdir(), 'fitness-dashboard-api-share-'))
+  await writeCredentials(dataDirectory)
+  const { port } = await startApi(t, {}, dataDirectory)
+
+  const createResponse = await request({
     port,
-    path: `/api/shared/${token}`,
-    method: 'GET',
+    path: '/api/share',
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+    body: JSON.stringify({ athleteId: 'i598900', routes: ['/api/dashboard'] }),
   })
+  assert.equal(createResponse.status, 200)
+  const token = createResponse.json().token
 
-  // Token verification + credential check should pass (not 401 from our auth).
-  // Data fetch from Intervals.icu may fail in test env (no real API key),
-  // which returns 401/502 - that's expected and means auth passed.
-  // Any HTTP response from our server means auth passed (auth middleware disabled in test).
-  assert.ok(response.status >= 200 && response.status < 600,
-    `Expected valid HTTP status from server, got ${response.status}. Body: ${response.body}`)
+  const response = await request({ port, path: `/api/shared/${token}`, method: 'GET' })
+  assert.equal(response.status, 403, `Body: ${response.body}`)
 })
 
 test('GET /api/shared/:token returns 401 for invalid token', async t => {

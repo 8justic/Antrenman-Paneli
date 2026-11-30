@@ -6,16 +6,32 @@
 import jwt from 'jwt-simple'
 
 const DEFAULT_EXPIRY_DAYS = 30
-const TOKEN_SECRET = typeof window !== 'undefined' 
-  ? (localStorage.getItem('share_token_secret') || 'dev-secret-change-in-production')
-  : 'dev-secret-change-in-production'
 
-if (typeof window !== 'undefined' && !localStorage.getItem('share_token_secret')) {
-  // Generate a random secret for this browser session
-  const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)))
-    .map(b => b.toString(16).padStart(2, '0'))
-    .join('')
-  localStorage.setItem('share_token_secret', secret)
+/**
+ * Resolve share token secret from environment.
+ * - Browser (Vite): import.meta.env.VITE_SHARE_TOKEN_SECRET
+ * - Server (Node.js): process.env.SHARE_TOKEN_SECRET
+ * - Fallback (dev only): 'dev-secret-change-in-production'
+ * Production'da bu değeri mutlaka ortam değişkeni olarak ayarlayın.
+ */
+const getTokenSecret = () => {
+  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SHARE_TOKEN_SECRET) {
+    return import.meta.env.VITE_SHARE_TOKEN_SECRET
+  }
+  if (typeof process !== 'undefined' && process.env?.SHARE_TOKEN_SECRET) {
+    return process.env.SHARE_TOKEN_SECRET
+  }
+  if (typeof window !== 'undefined' && localStorage.getItem('share_token_secret')) {
+    return localStorage.getItem('share_token_secret')
+  }
+  return 'dev-secret-change-in-production'
+}
+
+let TOKEN_SECRET = getTokenSecret()
+
+if (TOKEN_SECRET === 'dev-secret-change-in-production') {
+  const where = typeof window !== 'undefined' ? 'tarayıcı' : 'sunucu'
+  console.warn(`[shareLinks] UYARI: SHARE_TOKEN_SECRET ayarlanmamış (${where}). Geliştirme amaçlı varsayılan değer kullanılıyor. Production'da ortam değişkeni olarak ayarlayın.`)
 }
 
 /**
@@ -26,7 +42,7 @@ if (typeof window !== 'undefined' && !localStorage.getItem('share_token_secret')
 export function generateShareToken(params = {}) {
   const {
     athleteId,
-    allowedRoutes = ['/api/dashboard', '/api/activities', '/api/wellness', '/api/fitness', '/api/races'],
+    allowedRoutes = ['/api/dashboard', '/api/activities', '/api/wellness', '/api/fitness', '/api/races', '/api/shared/*'],
     expiresInDays = DEFAULT_EXPIRY_DAYS,
     label = 'Paylaşım Linki',
   } = params
@@ -80,6 +96,11 @@ export function verifyShareToken(token) {
     
     if (payload.sub !== 'share') {
       return { valid: false, error: 'Geçersiz token türü' }
+    }
+
+    // Token iptal listesini kontrol et (tarayıcı tarafında)
+    if (typeof window !== 'undefined' && isTokenRevoked(token)) {
+      return { valid: false, error: 'Token iptal edilmiştir.' }
     }
 
     return { valid: true, payload }
@@ -174,9 +195,14 @@ export function parseShareTokenFromUrl(url) {
 }
 
 /**
- * Set custom token secret (for production deployment)
+ * Set custom token secret at runtime (also persisted in the browser).
+ * Replaces the module-level secret so subsequent sign/verify calls use it.
  */
 export function setShareTokenSecret(secret) {
+  if (typeof secret !== 'string' || !secret.trim()) {
+    throw new Error('Paylaşım token secret boş olamaz')
+  }
+  TOKEN_SECRET = secret
   if (typeof window !== 'undefined') {
     localStorage.setItem('share_token_secret', secret)
   }
