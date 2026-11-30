@@ -17,14 +17,3 @@
 ## 4. Documentation
 - [ ] Fix README.md Node version (say 18+ but package.json wants 20+)
 - [ ] Add MIT LICENSE file
-
-## 5. Git Setup
-- [ ] git init
-- [ ] git config user.name "Justice/Adil"
-- [ ] git config user.email "adil.8bulut@gmail.com"
-- [ ] Add .gitignore entries
-- [ ] Add LICENSE
-- [ ] git add .
-- [ ] git commit -m "Initial commit - pre-cleanup"
-- [ ] git remote add origin https://github.com/Justice/antrenman-paneli.git
-- [ ] git push -u main origin main
