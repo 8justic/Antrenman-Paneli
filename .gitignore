@@ -11,20 +11,15 @@ release-build/
 .local/
 opencode.json
 
-# Üretilmiş dağıtım çıktıları (scripts/ betiklerinin girdi/çıktı yolları kökte)
-Antrenman-Paneli-Paylasilabilir.html
-KULLANIM-KILAVUZU.pdf
-Antrenman-Paneli-Son-Surumler/
-output/
-
 # Projeye ait olmayan klasörler
 repos/
 .superpowers/
 docs/test-results/
 
-# Arşiv ve sistem dosyaları
-*.rar
-*.log
-Thumbs.db
-desktop.ini
-.DS_Store
+# NOT: Antrenman-Paneli-Paylasilibilerd.html GitHub Download ZIP ile dağıtılacak (1 MB)
+# KULLANIM-KILAVUZU.pdf
+# Antrenman-Paneli-Son-Surumler/ (bu klasör bulky .exe dosyaları içerir; Releases'ten indirilir)
+# output/
+
+# Büyük dosyalar (GitHub 100MB limiti aşıyor - Releases'ten indirilir)
+*.exe
