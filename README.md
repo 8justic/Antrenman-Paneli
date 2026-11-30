@@ -1,6 +1,13 @@
-# Fitness Dashboard
+# Antrenman Paneli: Koşu ve Fitness Dashboard
 
-Intervals.icu antrenman ve wellness verilerini sade bir panelde görüntüler.
+Intervals.icu hesabınızdaki koşu antrenmanı, fitness ve wellness geçmişini sade bir panelde inceleyin; gerçek yarış kayıtlarıyla model tahminlerini birbirinden ayırın.
+
+## Windows indirme
+
+- [Windows kurulum ve portable `.exe` dosyaları — GitHub Releases](https://github.com/8justic/Antrenman-Paneli/releases/latest)
+- [Paylaşılabilir HTML sürümü — GitHub Releases](https://github.com/8justic/Antrenman-Paneli/releases/latest)
+
+> GitHub'daki **Code → Download ZIP** seçeneği kaynak kodu indirir; kurulum veya portable `.exe` içermez. Hazır Windows dosyaları **Releases** bölümünde ayrı yayımlanır.
 
 ## Özellikler
 
@@ -55,7 +62,7 @@ npm run dev:all
 
 Arayüz `http://localhost:3000`, API sunucusu `http://localhost:8787` adresindedir.
 
-Hazır Windows kurulum ve portable sürümlerini GitHub [Releases](https://github.com/8justic/Antrenman-Paneli/releases/latest) sayfasından indirebilirsiniz. Kaynak koddan çalıştırmak için yukarıdaki Node.js ve npm adımları gerekir; Windows masaüstü paketlerini üretmek için `npm run release:build` kullanın.
+Kaynak koddan çalıştırmak için yukarıdaki Node.js ve npm adımları gerekir; Windows masaüstü paketlerini üretmek için `npm run release:build` kullanın.
 
 Arayüz masaüstü ve mobil tarayıcı ekranlarına uyumludur. Geliştirme sunucusu güvenlik nedeniyle yalnızca bu bilgisayarda erişilebilir; telefondan veya internet üzerinden kullanmak için kimlik doğrulama ve HTTPS içeren güvenli bir dağıtım yapılandırın. API'yi doğrudan ağa açmayın.
 
