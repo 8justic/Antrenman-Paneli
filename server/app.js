@@ -7,6 +7,7 @@ import { isAllowedHost, isLocalOrigin, createRateLimiter, requireCsrfHeader, isV
 import { buildActivityAnalysis } from '../src/utils/activityAnalysis.js'
 import { generateShareToken, verifyShareToken, checkRouteAllowed } from '../src/utils/shareLinks.js'
 import { getRunningNews } from './newsFeed.js'
+import { getWeatherForecast } from './weatherService.js'
 
 const DEFAULT_ORIGINS = [
   'http://localhost:3000',
@@ -59,6 +60,7 @@ export function createDashboardApp({
   rateLimitMax = 240,
   verifyCredentials = verifyIntervalsCredentials,
   fetchNews = getRunningNews,
+  fetchWeather = getWeatherForecast,
   logger = console,
 } = {}) {
   if (!credentialStore || typeof credentialStore.get !== 'function') {
@@ -137,6 +139,25 @@ export function createDashboardApp({
       logger.error?.('Koşu haberleri alınamadı:', error.message)
       response.status(502).json({
         error: error.message || 'Haber kaynaklarına ulaşılamadı. Yeniden deneyin.',
+      })
+    }
+  })
+
+  app.get('/api/weather', async (request, response) => {
+    const { latitude, longitude, refresh } = request.query
+    if (refresh !== undefined && refresh !== '1') {
+      return response.status(400).json({ error: 'Hava tahmini yenileme parametresi geçersiz.' })
+    }
+
+    try {
+      response.json(await fetchWeather({ latitude, longitude, refresh: refresh === '1' }))
+    } catch (error) {
+      if (error.code === 'INVALID_COORDINATE') {
+        return response.status(400).json({ error: error.message })
+      }
+      logger.error?.('Hava tahmini alınamadı:', error.message)
+      response.status(502).json({
+        error: error.message || 'Hava tahmini alınamadı. Yeniden deneyin.',
       })
     }
   })

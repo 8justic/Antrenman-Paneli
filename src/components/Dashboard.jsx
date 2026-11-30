@@ -21,6 +21,7 @@ import ActivityHeatmap from './ActivityHeatmap'
 import CoachNotes from './CoachNotes'
 import RacePredictions from './RacePredictions'
 import NewsFeed from './NewsFeed'
+import WeatherForecast from './WeatherForecast'
 import { ACTIVITY_TAG_STORAGE_KEY, getActivityTagKey, parseActivityTags } from '../utils/activityTags'
 import { getActivityIntervals } from '../services/intervalsApi'
 import { RACE_TYPE_STORAGE_KEY, parseRaceTypes } from '../utils/raceClassification'
@@ -325,6 +326,7 @@ export default function Dashboard({
       tabs: [
         { id: 'news', label: 'Haberler' },
         { id: 'calendar', label: 'Takvim' },
+        { id: 'weather', label: 'Hava durumu' },
       ],
     },
   ]
@@ -564,6 +566,8 @@ export default function Dashboard({
             )}
 
             {activeTab === 'calendar' && <RaceCalendar />}
+
+            {activeTab === 'weather' && <WeatherForecast shareableMode={shareableMode} />}
 
             {activeTab === 'distribution' && (
               <TrainingDistribution

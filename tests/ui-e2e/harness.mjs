@@ -137,6 +137,23 @@ export async function setupMockApi(page, settings = SETTINGS_RESPONSE) {
     }),
   )
 
+  await page.route('**/api/weather*', route =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        location: { latitude: 41.0082, longitude: 28.9784, source: 'default' },
+        days: [
+          { date: '2026-11-30', code: 0, description: 'Açık', temperatureMax: 18, temperatureMin: 9, precipitationProbability: 0, windSpeedMax: 8 },
+          { date: '2026-12-01', code: 2, description: 'Parçalı bulutlu', temperatureMax: 16, temperatureMin: 8, precipitationProbability: 10, windSpeedMax: 11 },
+          { date: '2026-12-02', code: 61, description: 'Hafif yağmur', temperatureMax: 14, temperatureMin: 7, precipitationProbability: 70, windSpeedMax: 17 },
+        ],
+        units: { temperature: '°C', windSpeed: 'km/sa', precipitation: '%' },
+        fetchedAt: new Date().toISOString(),
+      }),
+    }),
+  )
+
   // Paylaş/share rotaları boş ama geçerli yanıt dönsün
   await page.route('**/api/share*', route =>
     route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Yapılandırılmadı' }) }),

@@ -255,6 +255,18 @@ export async function getRunningNews({ refresh = false, signal } = {}) {
   return request(`/api/news${refresh ? '?refresh=1' : ''}`, { signal })
 }
 
+export async function getWeatherForecast({ latitude, longitude, refresh = false, signal } = {}) {
+  if (isShareableMode()) {
+    throw new Error('Hava tahmini paylaşılabilir çevrimdışı sürümde kullanılamıyor.')
+  }
+  const params = new URLSearchParams()
+  if (latitude !== undefined && latitude !== null) params.set('latitude', String(latitude))
+  if (longitude !== undefined && longitude !== null) params.set('longitude', String(longitude))
+  if (refresh) params.set('refresh', '1')
+  const query = params.toString()
+  return request(`/api/weather${query ? `?${query}` : ''}`, { signal })
+}
+
 export async function getActivityIntervals(activityId, signal) {
   if (isShareableMode()) return requestActivityIntervals(activityId, signal)
   return request(`/api/activities/${encodeURIComponent(activityId)}/intervals`, { signal })

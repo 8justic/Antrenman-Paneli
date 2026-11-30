@@ -1,0 +1,111 @@
+.weather-forecast-header {
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.weather-forecast-summary {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.weather-forecast-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.weather-location-note,
+.weather-updated-at {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.weather-updated-at {
+  margin-left: auto;
+}
+
+.weather-forecast-message {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.weather-forecast-error {
+  color: var(--color-danger);
+}
+
+.weather-day-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.weather-day {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+}
+
+.weather-day-icon {
+  font-size: var(--font-size-2xl);
+}
+
+.weather-day-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.weather-day-date {
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-sm);
+}
+
+.weather-day-description {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.weather-day-temperatures {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--font-size-sm);
+}
+
+.weather-day-temperatures strong {
+  font-size: var(--font-size-lg);
+}
+
+.weather-day-temperatures span {
+  color: var(--color-text-tertiary);
+}
+
+.weather-day-meta {
+  grid-column: 1 / -1;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+@media (max-width: 640px) {
+  .weather-day {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: var(--space-2);
+    padding: var(--space-3);
+  }
+
+  .weather-updated-at {
+    margin-left: 0;
+  }
+}

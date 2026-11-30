@@ -6,7 +6,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createSession, openDashboard, clickTab, wait, meaningfulErrors } from './harness.mjs'
 
-test('dashboard yüklenir ve sekiz sekme görünür', async () => {
+test('dashboard yüklenir ve on üç sekme görünür', async () => {
   const session = await createSession()
   try {
     await openDashboard(session.page)
@@ -15,7 +15,7 @@ test('dashboard yüklenir ve sekiz sekme görünür', async () => {
     assert.match(await session.page.locator('.dashboard-title').innerText(), /Antrenman Paneli/)
 
     const tabs = session.page.locator('nav.tabs button')
-    assert.equal(await tabs.count(), 8, 'sekiz sekme beklenir')
+    assert.equal(await tabs.count(), 13, 'on üç sekme beklenir')
 
     const labels = await tabs.allInnerTexts()
     assert.match(labels.join(' '), /Özet/)
@@ -26,6 +26,7 @@ test('dashboard yüklenir ve sekiz sekme görünür', async () => {
     assert.match(labels.join(' '), /Etkinlikler/)
     assert.match(labels.join(' '), /Fitness/)
     assert.match(labels.join(' '), /Wellness/)
+    assert.match(labels.join(' '), /Hava durumu/)
 
     // Sporcu adı başlık altında
     assert.match(await session.page.locator('.dashboard-subtitle').innerText(), /Sporcu/)
@@ -240,7 +241,7 @@ test('tüm sekmelere sırayla gezinirken konsol hatası oluşmaz', async () => {
   const session = await createSession()
   try {
     await openDashboard(session.page)
-    const labels = ['Özet', 'Saat', 'Takvim', 'Dağılım', 'Isı Haritası', 'Etkinlikler', 'Fitness', 'Wellness']
+    const labels = ['Özet', 'Saat', 'Takvim', 'Dağılım', 'Isı Haritası', 'Etkinlikler', 'Fitness', 'Wellness', 'Hava durumu']
     for (const label of labels) {
       await clickTab(session.page, label)
       await wait(150)
