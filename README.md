@@ -10,7 +10,7 @@ Intervals.icu antrenman ve wellness verilerini sade bir panelde görüntüler.
 - Tüm kullanılabilir geçmişi arama, sayfalama ve kayıt ayrıntılarıyla inceleme
 - Mevcut verilerden hesaplanan kısa haftalık etkinlik ve CTL değişimleri
 - Etkinlik ayrıntılarında antrenman türü ve aynı günün toparlanma ölçülerine dayalı yerel koç yorumu
-- Yol yarış tahminleri yalnızca açıkça işaretlenmiş yarışlardan hesaplanır; patika kayıtları ayrı gösterilir
+- Yol yarış tahminleri son 12 aydaki açıkça işaretlenmiş sonuçları güncelliğe göre ağırlıklandırır; 5/10/21/42 km grafiğinde gerçek yarışlar ve model eşdeğer süreleri ayrılır. Patika kayıtları ayrı gösterilir.
 - Haberler sekmesinde son 7 günün Türkiye ve uluslararası yol/patika başlıkları, günlük önbellek ve elle yenileme
 - Wellness geçmişinde yalnızca seçilmiş toparlanma ölçüleri
 - `/lab` deneysel ekranında nabız bölgeleri, zirve değerler ve kilometre split'leri

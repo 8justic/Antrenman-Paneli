@@ -12,7 +12,9 @@ VDOT, bu gereksinimin yarış süresine bağlı VO2max kullanım oranına bölü
 
 Önceki uygulama yalnızca ilk polinomu kullanıyordu; bu, performansı özellikle farklı yarış sürelerinde aynı ölçekte değerlendirmiyor ve VDOT'u sistematik olarak düşük hesaplayabiliyordu. Hedef süre, aynı denklemde sayısal çözümle bulunur. Bu bir eşdeğer performans modelidir; yarış garantisi değildir.
 
-Yalnızca kullanıcı tarafından **Yol yarışı** olarak işaretlenen koşular modele girer. Normal antrenmanlar, patika yarışları ve yeterli mesafe/süre bilgisi olmayan kayıtlar dışarıda kalır. Tahminin kaynağı ve son yarış verisinin güncelliği gösterilir. İki veya daha fazla yakın dönem yarış kaydı olmadığında güven düzeyi yüksek gösterilmez.
+Yalnızca kullanıcı tarafından **Yol yarışı** olarak işaretlenen, son 12 aydaki koşular tahmin grafiğine girer. Normal antrenmanlar, patika yarışları ve tarih/mesafe/süre bilgisi olmayan kayıtlar dışarıda kalır. Her yarışın VDOT değeri hesaplanır; değerler 90 günlük yarı ömürlü üstel ağırlıkla birleştirilir, böylece yeni yarışlar daha fazla etkiler. Ağırlıklı VDOT, 5 km, 10 km, yarı maraton ve maraton eşdeğer sürelerine çevrilir. Grafikte tahmin çizgisinin yanında geçmiş yarışların gerçek süreleri de nokta olarak gösterilir.
+
+Bu ağırlıklandırma kişisel kayıtları özetlemek için kullanılan bir ürün sezgisidir; yayımlanmış bir kişisel kalibrasyon modeli değildir. Üç veya daha fazla uygun yarışta güven düzeyi “orta”, daha azında “sınırlı” gösterilir. Özellikle 5 km sonucundan maraton süresine uzanan eşdeğerlik, dayanıklılık antrenmanı yeterliliğini kanıtlamaz; model çıktısı yarış garantisi değildir.
 
 ## Patika koşusu
 

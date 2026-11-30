@@ -4,6 +4,7 @@ import {
   calculateVDOT,
   predictRaceTimeFromVDOT,
   getStandardRacePredictions,
+  getRecentRoadRacePredictions,
   estimateVDOTFromRaceEfforts,
   getTrailRaceHistory,
   calculateCriticalPower,
@@ -109,6 +110,58 @@ test('estimateVDOTFromRaceEfforts returns null for no running activities', () =>
   const result = estimateVDOTFromRaceEfforts(activities)
   assert.equal(result.vdot, null)
   assert.equal(result.confidence, 'none')
+})
+
+test('recent road-race predictions weight the last 12 months by recency', () => {
+  const now = Date.parse('2026-11-30T12:00:00.000Z')
+  const activities = [
+    { id: 'recent-road', type: 'Run', name: 'Recent 10K', distance: 10000, elapsed_time: 2400, start_date_local: '2026-11-01T10:00:00.000Z' },
+    { id: 'older-road', type: 'Run', name: 'Older 10K', distance: 10000, elapsed_time: 2700, start_date_local: '2026-03-01T10:00:00.000Z' },
+    { id: 'old-road', type: 'Run', distance: 10000, elapsed_time: 2100, start_date_local: '2025-10-01T10:00:00.000Z' },
+    { id: 'future-road', type: 'Run', distance: 10000, elapsed_time: 2100, start_date_local: '2026-12-01T10:00:00.000Z' },
+    { id: 'trail-race', type: 'TrailRun', distance: 10000, elapsed_time: 3000, start_date_local: '2026-11-10T10:00:00.000Z' },
+    { id: 'training', type: 'Run', distance: 10000, elapsed_time: 2800, start_date_local: '2026-11-20T10:00:00.000Z' },
+  ]
+  const raceTypes = {
+    'recent-road': 'road',
+    'older-road': 'road',
+    'old-road': 'road',
+    'future-road': 'road',
+    'trail-race': 'trail',
+  }
+
+  const recentDays = (now - Date.parse(activities[0].start_date_local)) / (24 * 60 * 60 * 1000)
+  const olderDays = (now - Date.parse(activities[1].start_date_local)) / (24 * 60 * 60 * 1000)
+  const recentWeight = Math.pow(0.5, recentDays / 90)
+  const olderWeight = Math.pow(0.5, olderDays / 90)
+  const recentVDOT = calculateVDOT(2400, 10000)
+  const olderVDOT = calculateVDOT(2700, 10000)
+  const expectedVDOT = Math.round(
+    ((recentVDOT * recentWeight + olderVDOT * olderWeight) / (recentWeight + olderWeight)) * 10
+  ) / 10
+  const result = getRecentRoadRacePredictions(activities, raceTypes, now)
+
+  assert.equal(result.vdot, expectedVDOT)
+  assert.equal(result.raceCount, 2)
+  assert.equal(result.confidence, 'low')
+  assert.deepEqual(result.races.map(race => race.name), ['Recent 10K', 'Older 10K'])
+  assert.deepEqual(Object.keys(result.predictions), ['5K', '10K', 'Half Marathon', 'Marathon'])
+  assert.ok(result.predictions['5K'].timeSeconds < result.predictions['10K'].timeSeconds)
+  assert.ok(result.predictions['10K'].timeSeconds < result.predictions['Half Marathon'].timeSeconds)
+  assert.ok(result.predictions['Half Marathon'].timeSeconds < result.predictions.Marathon.timeSeconds)
+})
+
+test('recent road-race predictions return an empty model without qualifying races', () => {
+  const result = getRecentRoadRacePredictions(
+    [{ id: 'old-race', type: 'Run', distance: 5000, elapsed_time: 1200, start_date_local: '2024-01-01T10:00:00.000Z' }],
+    { 'old-race': 'road' },
+    Date.parse('2026-11-30T12:00:00.000Z')
+  )
+
+  assert.equal(result.vdot, null)
+  assert.equal(result.raceCount, 0)
+  assert.equal(result.confidence, 'none')
+  assert.deepEqual(result.predictions, {})
 })
 
 test('trail race history remains separate and retains course elevation data', () => {

@@ -1,18 +1,30 @@
 import React from 'react'
 import PropTypes from 'prop-types'
 import {
-  estimateVDOTFromRaceEfforts,
-  getStandardRacePredictionsByDistance,
+  CartesianGrid,
+  ComposedChart,
+  Legend,
+  Line,
+  ResponsiveContainer,
+  Scatter,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import {
+  getRecentRoadRacePredictions,
   getTrailRaceHistory,
 } from '../utils/racePrediction.js'
 import './RacePredictions.css'
 
 const raceDistances = [
-  { key: '5K', label: '5 km' },
-  { key: '10K', label: '10 km' },
-  { key: 'Half Marathon', label: 'Yarı maraton' },
-  { key: 'Marathon', label: 'Maraton' },
+  { key: '5K', label: '5 km', meters: 5000 },
+  { key: '10K', label: '10 km', meters: 10000 },
+  { key: 'Half Marathon', label: 'Yarı maraton', meters: 21097.5 },
+  { key: 'Marathon', label: 'Maraton', meters: 42195 },
 ]
+
+const raceDistanceTicks = raceDistances.map(distance => distance.meters / 1000)
 
 function formatDuration(seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0) return '—'
@@ -23,6 +35,19 @@ function formatDuration(seconds) {
   return hours
     ? `${hours}:${String(minutes).padStart(2, '0')}:${String(remainingSeconds).padStart(2, '0')}`
     : `${minutes}:${String(remainingSeconds).padStart(2, '0')}`
+}
+
+function formatChartDuration(seconds) {
+  if (!Number.isFinite(Number(seconds)) || Number(seconds) <= 0) return ''
+  const total = Math.round(Number(seconds))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  return hours ? `${hours} sa ${minutes} dk` : `${minutes} dk`
+}
+
+function formatDistanceTick(value) {
+  const distance = Number(value)
+  return distance.toLocaleString('tr-TR', { maximumFractionDigits: 0 })
 }
 
 function formatDistance(meters) {
@@ -37,12 +62,38 @@ function formatDate(value) {
 }
 
 export default function RacePredictions({ activities = [], raceTypes = {}, className = '' }) {
-  const raceResult = estimateVDOTFromRaceEfforts(activities, raceTypes)
-  const predictions = getStandardRacePredictionsByDistance(raceResult.vdotByDistance)
+  const roadRaceModel = getRecentRoadRacePredictions(activities, raceTypes)
+  const predictions = roadRaceModel.predictions
   const trailHistory = getTrailRaceHistory(activities, raceTypes)
-  const confidenceLabel = raceResult.confidence === 'medium'
-    ? 'Orta — son 90 günde en az 3 işaretli yarış'
-    : 'Sınırlı — sonuçları tahmin değil, yaklaşık eşdeğer performans olarak değerlendirin'
+  const confidenceLabel = roadRaceModel.confidence === 'medium'
+    ? `Orta — son 12 ayda ${roadRaceModel.raceCount} işaretli yarış`
+    : `Sınırlı — son 12 ayda ${roadRaceModel.raceCount} işaretli yarış`
+  const predictionPoints = raceDistances
+    .filter(({ key }) => predictions[key])
+    .map(({ key, label, meters }) => ({
+      distanceKm: meters / 1000,
+      distanceLabel: label,
+      predictedSeconds: predictions[key].timeSeconds,
+    }))
+  const racePoints = roadRaceModel.races.map(race => ({
+    distanceKm: race.distanceKm,
+    distanceLabel: `${race.distanceKm.toLocaleString('tr-TR', { maximumFractionDigits: 1 })} km`,
+    actualSeconds: race.timeSeconds,
+    raceName: race.name,
+    date: race.date,
+  }))
+  const chartData = [...predictionPoints, ...racePoints].sort((a, b) => a.distanceKm - b.distanceKm)
+  const chartTimes = [
+    ...predictionPoints.map(point => point.predictedSeconds),
+    ...racePoints.map(point => point.actualSeconds),
+  ]
+  const chartTimeDomain = chartTimes.length
+    ? [
+      Math.floor(Math.min(...chartTimes) / 60) * 60,
+      Math.ceil(Math.max(...chartTimes) / 60) * 60,
+    ]
+    : ['auto', 'auto']
+  const chartDescription = `Son 12 ayda ${roadRaceModel.raceCount} işaretli yol yarışı. Tahmin çizgisi: 5 kilometre ${formatDuration(predictions['5K']?.timeSeconds)}, 10 kilometre ${formatDuration(predictions['10K']?.timeSeconds)}, yarı maraton ${formatDuration(predictions['Half Marathon']?.timeSeconds)}, maraton ${formatDuration(predictions.Marathon?.timeSeconds)}. Noktalar gerçek yarış sürelerini gösterir.`
 
   return (
     <div className={`card race-predictions ${className}`}>
@@ -65,25 +116,77 @@ export default function RacePredictions({ activities = [], raceTypes = {}, class
 
           {Object.keys(predictions).length ? (
             <>
-              <p className="race-confidence">{confidenceLabel}</p>
+              <p className="race-confidence">
+                {confidenceLabel}. VDOT, 90 günlük yarı ömürle ağırlıklandırılır; çizgi eşdeğer süreyi, noktalar gerçek yarışları gösterir.
+              </p>
+              <div
+                className="race-prediction-chart"
+                role="img"
+                aria-label={chartDescription}
+              >
+                <ResponsiveContainer width="100%" height="100%">
+                  <ComposedChart data={chartData} margin={{ top: 8, right: 12, bottom: 4, left: 4 }}>
+                    <CartesianGrid stroke="var(--color-border-subtle)" strokeDasharray="3 3" vertical={false} />
+                    <XAxis
+                      type="number"
+                      dataKey="distanceKm"
+                      domain={[0, 42.2]}
+                      ticks={raceDistanceTicks}
+                      tickFormatter={formatDistanceTick}
+                      tick={{ fill: 'var(--color-text-secondary)', fontSize: 11 }}
+                      stroke="var(--color-border-strong)"
+                      allowDataOverflow
+                    />
+                    <YAxis
+                      type="number"
+                      dataKey="actualSeconds"
+                      name="Gerçek yarış"
+                      domain={chartTimeDomain}
+                      reversed
+                      tickFormatter={formatChartDuration}
+                      tick={{ fill: 'var(--color-text-secondary)', fontSize: 11 }}
+                      stroke="var(--color-border-strong)"
+                      width={58}
+                    />
+                    <Tooltip content={<RacePredictionTooltip />} />
+                    <Legend
+                      verticalAlign="top"
+                      align="right"
+                      height={34}
+                      wrapperStyle={{ fontSize: 'var(--font-size-xs)' }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="predictedSeconds"
+                      name="VDOT tahmini"
+                      stroke="var(--color-primary)"
+                      strokeWidth={2.5}
+                      dot={{ r: 4, fill: 'var(--color-primary)', strokeWidth: 0 }}
+                      activeDot={{ r: 6 }}
+                      connectNulls
+                      isAnimationActive={false}
+                    />
+                    <Scatter
+                      dataKey="actualSeconds"
+                      name="Gerçek yarış"
+                      fill="var(--color-accent)"
+                      stroke="var(--color-text-primary)"
+                      strokeWidth={1}
+                      isAnimationActive={false}
+                    />
+                  </ComposedChart>
+                </ResponsiveContainer>
+              </div>
+              <p className="race-prediction-chart-caption">Mesafe (km) · Süre (saat:dakika)</p>
               <dl className="race-prediction-grid">
                 {raceDistances.map(({ key, label }) => {
                   const prediction = predictions[key]
                   if (!prediction) return null
-                  const source = prediction.source
-                  const sourceTime = source.elapsed_time || source.duration || source.moving_time || source.movingTime
                   return (
                     <div className="race-prediction" key={key}>
                       <dt>{label}</dt>
                       <dd className="race-prediction-time">{prediction.formatted}</dd>
-                      <dd className="race-prediction-source">
-                        Dayanak: {source.name || 'İşaretli yol yarışı'} · {formatDistance(source.distance || source.distance_meters || 0)}
-                        {sourceTime ? ` · gerçek süre ${formatDuration(Number(sourceTime))}` : ''}
-                        {source.start_date_local || source.start_date || source.date
-                          ? ` · ${formatDate(source.start_date_local || source.start_date || source.date)}`
-                          : ''}
-                        {` · VDOT ${prediction.vdot}`}
-                      </dd>
+                      <dd className="race-prediction-source">Ağırlıklı VDOT {prediction.vdot}</dd>
                     </div>
                   )
                 })}
@@ -91,7 +194,7 @@ export default function RacePredictions({ activities = [], raceTypes = {}, class
             </>
           ) : (
             <p className="race-prediction-empty">
-              Henüz işaretli yol yarışı yok. Etkinlikler sekmesinde bir yarışın “Yarış sınıflandırması” alanından Yol yarışı seçin.
+              Son 12 ayda işaretli yol yarışı bulunamadı. Etkinlikler sekmesinde bir yarışın “Yarış sınıflandırması” alanından Yol yarışı seçin.
             </p>
           )}
         </section>
@@ -128,6 +231,38 @@ export default function RacePredictions({ activities = [], raceTypes = {}, class
           </p>
         </section>
       </div>
+    </div>
+  )
+}
+
+function RacePredictionTooltip({ active, payload }) {
+  const items = payload?.filter(item => Number.isFinite(Number(item.value))) || []
+  if (!active || !items.length) return null
+
+  const distanceKm = items[0].payload?.distanceKm
+  const distanceLabel = Number.isFinite(Number(distanceKm))
+    ? `${Number(distanceKm).toLocaleString('tr-TR', { maximumFractionDigits: 1 })} km`
+    : ''
+
+  return (
+    <div className="race-chart-tooltip">
+      {distanceLabel && <strong>{distanceLabel}</strong>}
+      <ul>
+        {items.map((item, index) => {
+          const point = item.payload || {}
+          const isActualRace = item.dataKey === 'actualSeconds'
+          return (
+            <li key={`${item.dataKey}-${point.raceName || index}`}>
+              <span className="race-chart-tooltip-series">
+                <span className="race-chart-tooltip-dot" style={{ backgroundColor: item.color }} aria-hidden="true" />
+                <span>{item.name}{isActualRace && point.raceName ? ` · ${point.raceName}` : ''}</span>
+              </span>
+              <strong>{formatDuration(Number(item.value))}</strong>
+              {isActualRace && point.date && <time>{formatDate(point.date)}</time>}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

@@ -99,6 +99,96 @@ export function getStandardRacePredictions(vdot) {
   return predictions
 }
 
+const ROAD_RACE_PREDICTION_WINDOW_DAYS = 365
+const ROAD_RACE_RECENCY_HALF_LIFE_DAYS = 90
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
+
+function getRoadRaceEfforts(activities = [], raceTypes = {}) {
+  return activities
+    .filter(activity => {
+      const type = String(activity.type || activity.sport || activity.activity_type || '').toLowerCase()
+      const raceType = raceTypes[getActivityTagKey(activity)]
+      const distance = Number(activity.distance || activity.distance_meters || 0)
+      const time = Number(activity.elapsed_time || activity.duration || activity.elapsedTime || activity.moving_time || activity.movingTime || activity.durationSeconds || 0)
+      const isRun = /run|running|treadmill|trail|koşu/.test(type)
+      return raceType === 'road' && isRun && distance >= 3000 && distance <= 42195 && time >= 300
+    })
+    .map(activity => {
+      const distanceMeters = Number(activity.distance || activity.distance_meters || 0)
+      const timeSeconds = Number(activity.elapsed_time || activity.duration || activity.elapsedTime || activity.moving_time || activity.movingTime || activity.durationSeconds || 0)
+      return {
+        ...activity,
+        distanceMeters,
+        timeSeconds,
+        distKm: distanceMeters / 1000,
+        vdot: calculateVDOT(timeSeconds, distanceMeters),
+      }
+    })
+    .filter(activity => activity.vdot !== null)
+}
+
+/**
+ * Estimate standard road-race times from explicitly tagged races in the last year.
+ * Recent VDOT results receive exponentially more weight (90-day half-life).
+ */
+export function getRecentRoadRacePredictions(activities = [], raceTypes = {}, now = Date.now()) {
+  const nowTimestamp = Number(now instanceof Date ? now.getTime() : now)
+  const emptyResult = {
+    vdot: null,
+    races: [],
+    raceCount: 0,
+    predictions: {},
+    confidence: 'none',
+    windowDays: ROAD_RACE_PREDICTION_WINDOW_DAYS,
+    halfLifeDays: ROAD_RACE_RECENCY_HALF_LIFE_DAYS,
+  }
+  if (!Number.isFinite(nowTimestamp)) return emptyResult
+
+  const recentRaces = getRoadRaceEfforts(activities, raceTypes)
+    .map(activity => {
+      const date = activity.start_date_local || activity.start_date || activity.date || ''
+      const timestamp = Date.parse(date)
+      const daysSince = (nowTimestamp - timestamp) / MILLISECONDS_PER_DAY
+      if (!Number.isFinite(timestamp) || daysSince < 0 || daysSince > ROAD_RACE_PREDICTION_WINDOW_DAYS) {
+        return null
+      }
+
+      return {
+        name: activity.name || 'İsimsiz yol yarışı',
+        date,
+        distanceMeters: activity.distanceMeters,
+        distanceKm: activity.distKm,
+        timeSeconds: activity.timeSeconds,
+        vdot: activity.vdot,
+        weight: Math.pow(0.5, daysSince / ROAD_RACE_RECENCY_HALF_LIFE_DAYS),
+      }
+    })
+    .filter(Boolean)
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+
+  if (!recentRaces.length) return emptyResult
+
+  const totalWeight = recentRaces.reduce((sum, race) => sum + race.weight, 0)
+  const weightedVDOT = recentRaces.reduce((sum, race) => sum + race.vdot * race.weight, 0) / totalWeight
+  const vdot = Math.round(weightedVDOT * 10) / 10
+  const standardPredictions = getStandardRacePredictions(vdot)
+  const targetDistances = ['5K', '10K', 'Half Marathon', 'Marathon']
+  const predictions = Object.fromEntries(
+    targetDistances
+      .filter(distance => standardPredictions[distance])
+      .map(distance => [distance, { ...standardPredictions[distance], vdot }])
+  )
+
+  return {
+    ...emptyResult,
+    vdot,
+    races: recentRaces.map(({ weight, ...race }) => race),
+    raceCount: recentRaces.length,
+    predictions,
+    confidence: recentRaces.length >= 3 ? 'medium' : 'low',
+  }
+}
+
 /**
  * Estimate VDOT from race efforts only (not training runs)
  * Per Jack Daniels methodology: VDOT should be calculated from maximal effort races,
@@ -108,24 +198,7 @@ export function getStandardRacePredictions(vdot) {
  * @returns {Object} Best VDOT estimate per distance category and source race
  */
 export function estimateVDOTFromRaceEfforts(activities = [], raceTypes = {}, now = Date.now()) {
-  const raceActivities = activities
-    .filter(a => {
-      const type = String(a.type || a.sport || a.activity_type || '').toLowerCase()
-      const raceType = raceTypes[getActivityTagKey(a)]
-      const dist = Number(a.distance || a.distance_meters || 0)
-      const time = Number(a.elapsed_time || a.duration || a.elapsedTime || a.moving_time || a.movingTime || a.durationSeconds || 0)
-      const isRun = /run|running|treadmill|trail|koşu/.test(type)
-      return raceType === 'road' && isRun && dist >= 3000 && dist <= 42195 && time >= 300
-    })
-    .map(a => ({
-      ...a,
-      vdot: calculateVDOT(
-        a.elapsed_time || a.duration || a.elapsedTime || a.moving_time || a.movingTime || a.durationSeconds || 0,
-        a.distance || a.distance_meters || 0
-      ),
-      distKm: (Number(a.distance || a.distance_meters || 0) || 0) / 1000,
-    }))
-    .filter(a => a.vdot !== null)
+  const raceActivities = getRoadRaceEfforts(activities, raceTypes)
 
   if (!raceActivities.length) return { vdot: null, vdotByDistance: {}, bestOverall: null, confidence: 'none' }
 
@@ -472,9 +545,7 @@ export function getRacePredictions(params = {}) {
 
   // Running predictions via VDOT (from race efforts only)
   const raceResult = estimateVDOTFromRaceEfforts(activities, raceTypes)
-  const runningPredictions = Object.keys(raceResult.vdotByDistance || {}).length > 0 
-    ? getStandardRacePredictionsByDistance(raceResult.vdotByDistance) 
-    : {}
+  const recentRoadRaceModel = getRecentRoadRacePredictions(activities, raceTypes)
   const trailRaceHistory = getTrailRaceHistory(activities, raceTypes)
 
   // Cycling predictions via CP
@@ -483,10 +554,13 @@ export function getRacePredictions(params = {}) {
 
   return {
     running: {
-      vdot: raceResult.bestOverall?.vdot ?? null,
-      vdotConfidence: raceResult.confidence,
+      vdot: recentRoadRaceModel.vdot ?? raceResult.bestOverall?.vdot ?? null,
+      vdotConfidence: recentRoadRaceModel.confidence === 'none'
+        ? raceResult.confidence
+        : recentRoadRaceModel.confidence,
       vdotSource: raceResult.bestOverall?.source,
-      predictions: runningPredictions,
+      predictions: recentRoadRaceModel.predictions,
+      raceHistory: recentRoadRaceModel.races,
     },
     trail: {
       history: trailRaceHistory,
