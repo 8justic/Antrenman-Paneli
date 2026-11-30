@@ -65,9 +65,12 @@ export default function RacePredictions({ activities = [], raceTypes = {}, class
   const roadRaceModel = getRecentRoadRacePredictions(activities, raceTypes)
   const predictions = roadRaceModel.predictions
   const trailHistory = getTrailRaceHistory(activities, raceTypes)
-  const confidenceLabel = roadRaceModel.confidence === 'medium'
-    ? `Orta — son 12 ayda ${roadRaceModel.raceCount} işaretli yarış`
-    : `Sınırlı — son 12 ayda ${roadRaceModel.raceCount} işaretli yarış`
+  const usesRunHistory = roadRaceModel.source === 'best-run-history'
+  const confidenceLabel = usesRunHistory
+    ? `Koşu geçmişinden yaklaşık tahmin · ${roadRaceModel.effortCount} performans girdisi`
+    : roadRaceModel.confidence === 'medium'
+      ? `Orta — son 12 ayda ${roadRaceModel.raceCount} işaretli yarış`
+      : `Sınırlı — son 12 ayda ${roadRaceModel.raceCount} işaretli yarış`
   const predictionPoints = raceDistances
     .filter(({ key }) => predictions[key])
     .map(({ key, label, meters }) => ({
@@ -93,7 +96,9 @@ export default function RacePredictions({ activities = [], raceTypes = {}, class
       Math.ceil(Math.max(...chartTimes) / 60) * 60,
     ]
     : ['auto', 'auto']
-  const chartDescription = `Son 12 ayda ${roadRaceModel.raceCount} işaretli yol yarışı. Tahmin çizgisi: 5 kilometre ${formatDuration(predictions['5K']?.timeSeconds)}, 10 kilometre ${formatDuration(predictions['10K']?.timeSeconds)}, yarı maraton ${formatDuration(predictions['Half Marathon']?.timeSeconds)}, maraton ${formatDuration(predictions.Marathon?.timeSeconds)}. Noktalar gerçek yarış sürelerini gösterir.`
+  const chartDescription = `${usesRunHistory
+    ? `Son 12 ayın en iyi ${roadRaceModel.effortCount} koşu performansı`
+    : `Son 12 ayda ${roadRaceModel.raceCount} işaretli yol yarışı`}. Tahmin çizgisi: 5 kilometre ${formatDuration(predictions['5K']?.timeSeconds)}, 10 kilometre ${formatDuration(predictions['10K']?.timeSeconds)}, yarı maraton ${formatDuration(predictions['Half Marathon']?.timeSeconds)}, maraton ${formatDuration(predictions.Marathon?.timeSeconds)}. Noktalar ${usesRunHistory ? 'tahmin girdisi olan koşuları' : 'gerçek yarış sürelerini'} gösterir.`
 
   return (
     <div className={`card race-predictions ${className}`}>
@@ -110,14 +115,13 @@ export default function RacePredictions({ activities = [], raceTypes = {}, class
         <section className="race-prediction-section" aria-labelledby="road-predictions-title">
           <h3 id="road-predictions-title">Yol koşusu</h3>
           <p className="race-prediction-copy">
-            VDOT yalnızca etkinlik detayında “Yol yarışı” olarak işaretlenen koşulardan hesaplanır.
-            Antrenmanlar otomatik olarak yarış kabul edilmez.
+            İşaretli yol yarışı sonuçları varsa onlar kullanılır. Yoksa son 12 aydaki en yüksek VDOT değerli uygun koşulardan yaklaşık tahmin üretilir; bu koşular antrenman olabilir ve tahmin yarış sonucu değildir.
           </p>
 
           {Object.keys(predictions).length ? (
             <>
               <p className="race-confidence">
-                {confidenceLabel}. VDOT, 90 günlük yarı ömürle ağırlıklandırılır; çizgi eşdeğer süreyi, noktalar gerçek yarışları gösterir.
+                {confidenceLabel}. VDOT, 90 günlük yarı ömürle ağırlıklandırılır; çizgi eşdeğer süreyi, noktalar {usesRunHistory ? 'seçilen koşu kayıtlarını' : 'gerçek yarışları'} gösterir.
               </p>
               <div
                 className="race-prediction-chart"
@@ -168,7 +172,7 @@ export default function RacePredictions({ activities = [], raceTypes = {}, class
                     />
                     <Scatter
                       dataKey="actualSeconds"
-                      name="Gerçek yarış"
+                      name={usesRunHistory ? 'Tahmin girdisi' : 'Gerçek yarış'}
                       fill="var(--color-accent)"
                       stroke="var(--color-text-primary)"
                       strokeWidth={1}
@@ -194,7 +198,7 @@ export default function RacePredictions({ activities = [], raceTypes = {}, class
             </>
           ) : (
             <p className="race-prediction-empty">
-              Son 12 ayda işaretli yol yarışı bulunamadı. Etkinlikler sekmesinde bir yarışın “Yarış sınıflandırması” alanından Yol yarışı seçin.
+              Son 12 ayda tarih, mesafe ve süre bilgileri bulunan uygun bir koşu kaydı yok. Etkinlikleri yeniden senkronize edin veya bir yarış sonucunu “Yol yarışı” olarak işaretleyin.
             </p>
           )}
         </section>
@@ -250,15 +254,15 @@ function RacePredictionTooltip({ active, payload }) {
       <ul>
         {items.map((item, index) => {
           const point = item.payload || {}
-          const isActualRace = item.dataKey === 'actualSeconds'
+          const isObservedEffort = item.dataKey === 'actualSeconds'
           return (
             <li key={`${item.dataKey}-${point.raceName || index}`}>
               <span className="race-chart-tooltip-series">
                 <span className="race-chart-tooltip-dot" style={{ backgroundColor: item.color }} aria-hidden="true" />
-                <span>{item.name}{isActualRace && point.raceName ? ` · ${point.raceName}` : ''}</span>
+                <span>{item.name}{isObservedEffort && point.raceName ? ` · ${point.raceName}` : ''}</span>
               </span>
               <strong>{formatDuration(Number(item.value))}</strong>
-              {isActualRace && point.date && <time>{formatDate(point.date)}</time>}
+              {isObservedEffort && point.date && <time>{formatDate(point.date)}</time>}
             </li>
           )
         })}

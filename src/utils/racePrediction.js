@@ -103,19 +103,47 @@ const ROAD_RACE_PREDICTION_WINDOW_DAYS = 365
 const ROAD_RACE_RECENCY_HALF_LIFE_DAYS = 90
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000
 
-function getRoadRaceEfforts(activities = [], raceTypes = {}) {
+function getActivityDate(activity) {
+  return activity.start_date_local || activity.startDateLocal || activity.start_date || activity.startDate || activity.date || ''
+}
+
+function getActivityDistance(activity) {
+  const distances = [activity.distance, activity.distance_meters]
+  for (const value of distances) {
+    const distance = Number(value)
+    if (Number.isFinite(distance) && distance > 0) return distance
+  }
+  return 0
+}
+
+function getActivityDuration(activity) {
+  const durations = [
+    activity.elapsed_time,
+    activity.duration,
+    activity.elapsedTime,
+    activity.moving_time,
+    activity.movingTime,
+    activity.durationSeconds,
+  ]
+  for (const value of durations) {
+    const duration = Number(value)
+    if (Number.isFinite(duration) && duration > 0) return duration
+  }
+  return 0
+}
+
+function getRunningEfforts(activities = []) {
   return activities
     .filter(activity => {
       const type = String(activity.type || activity.sport || activity.activity_type || '').toLowerCase()
-      const raceType = raceTypes[getActivityTagKey(activity)]
-      const distance = Number(activity.distance || activity.distance_meters || 0)
-      const time = Number(activity.elapsed_time || activity.duration || activity.elapsedTime || activity.moving_time || activity.movingTime || activity.durationSeconds || 0)
+      const distance = getActivityDistance(activity)
+      const time = getActivityDuration(activity)
       const isRun = /run|running|treadmill|trail|koşu/.test(type)
-      return raceType === 'road' && isRun && distance >= 3000 && distance <= 42195 && time >= 300
+      return isRun && distance >= 3000 && distance <= 42195 && time >= 300
     })
     .map(activity => {
-      const distanceMeters = Number(activity.distance || activity.distance_meters || 0)
-      const timeSeconds = Number(activity.elapsed_time || activity.duration || activity.elapsedTime || activity.moving_time || activity.movingTime || activity.durationSeconds || 0)
+      const distanceMeters = getActivityDistance(activity)
+      const timeSeconds = getActivityDuration(activity)
       return {
         ...activity,
         distanceMeters,
@@ -127,26 +155,15 @@ function getRoadRaceEfforts(activities = [], raceTypes = {}) {
     .filter(activity => activity.vdot !== null)
 }
 
-/**
- * Estimate standard road-race times from explicitly tagged races in the last year.
- * Recent VDOT results receive exponentially more weight (90-day half-life).
- */
-export function getRecentRoadRacePredictions(activities = [], raceTypes = {}, now = Date.now()) {
-  const nowTimestamp = Number(now instanceof Date ? now.getTime() : now)
-  const emptyResult = {
-    vdot: null,
-    races: [],
-    raceCount: 0,
-    predictions: {},
-    confidence: 'none',
-    windowDays: ROAD_RACE_PREDICTION_WINDOW_DAYS,
-    halfLifeDays: ROAD_RACE_RECENCY_HALF_LIFE_DAYS,
-  }
-  if (!Number.isFinite(nowTimestamp)) return emptyResult
+function getRoadRaceEfforts(activities = [], raceTypes = {}) {
+  return getRunningEfforts(activities)
+    .filter(activity => raceTypes[getActivityTagKey(activity)] === 'road')
+}
 
-  const recentRaces = getRoadRaceEfforts(activities, raceTypes)
+function getRecentEfforts(efforts, nowTimestamp) {
+  return efforts
     .map(activity => {
-      const date = activity.start_date_local || activity.start_date || activity.date || ''
+      const date = getActivityDate(activity)
       const timestamp = Date.parse(date)
       const daysSince = (nowTimestamp - timestamp) / MILLISECONDS_PER_DAY
       if (!Number.isFinite(timestamp) || daysSince < 0 || daysSince > ROAD_RACE_PREDICTION_WINDOW_DAYS) {
@@ -154,7 +171,7 @@ export function getRecentRoadRacePredictions(activities = [], raceTypes = {}, no
       }
 
       return {
-        name: activity.name || 'İsimsiz yol yarışı',
+        name: activity.name || 'İsimsiz koşu',
         date,
         distanceMeters: activity.distanceMeters,
         distanceKm: activity.distKm,
@@ -164,28 +181,71 @@ export function getRecentRoadRacePredictions(activities = [], raceTypes = {}, no
       }
     })
     .filter(Boolean)
-    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+}
 
-  if (!recentRaces.length) return emptyResult
-
-  const totalWeight = recentRaces.reduce((sum, race) => sum + race.weight, 0)
-  const weightedVDOT = recentRaces.reduce((sum, race) => sum + race.vdot * race.weight, 0) / totalWeight
-  const vdot = Math.round(weightedVDOT * 10) / 10
+function getPredictionsForVDOT(vdot) {
   const standardPredictions = getStandardRacePredictions(vdot)
   const targetDistances = ['5K', '10K', 'Half Marathon', 'Marathon']
-  const predictions = Object.fromEntries(
+  return Object.fromEntries(
     targetDistances
       .filter(distance => standardPredictions[distance])
       .map(distance => [distance, { ...standardPredictions[distance], vdot }])
   )
+}
+
+/**
+ * Estimate times from tagged races, falling back to the best recent non-trail runs.
+ */
+export function getRecentRoadRacePredictions(activities = [], raceTypes = {}, now = Date.now()) {
+  const nowTimestamp = Number(now instanceof Date ? now.getTime() : now)
+  const emptyResult = {
+    source: 'none',
+    vdot: null,
+    races: [],
+    raceCount: 0,
+    effortCount: 0,
+    predictions: {},
+    confidence: 'none',
+    windowDays: ROAD_RACE_PREDICTION_WINDOW_DAYS,
+    halfLifeDays: ROAD_RACE_RECENCY_HALF_LIFE_DAYS,
+  }
+  if (!Number.isFinite(nowTimestamp)) return emptyResult
+
+  const recentRaces = getRecentEfforts(getRoadRaceEfforts(activities, raceTypes), nowTimestamp)
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+
+  let source = 'race-results'
+  let predictionEfforts = recentRaces
+  if (!predictionEfforts.length) {
+    const recentRuns = getRecentEfforts(
+      getRunningEfforts(activities).filter(activity => (
+        raceTypes[getActivityTagKey(activity)] !== 'trail'
+        && !/trail/.test(String(activity.type || activity.sport || activity.activity_type || '').toLowerCase())
+      )),
+      nowTimestamp
+    )
+    predictionEfforts = [...recentRuns]
+      .sort((a, b) => b.vdot - a.vdot)
+      .slice(0, 3)
+      .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
+    source = 'best-run-history'
+  }
+  if (!predictionEfforts.length) return emptyResult
+
+  const totalWeight = predictionEfforts.reduce((sum, effort) => sum + effort.weight, 0)
+  const weightedVDOT = predictionEfforts.reduce((sum, effort) => sum + effort.vdot * effort.weight, 0) / totalWeight
+  const vdot = Math.round(weightedVDOT * 10) / 10
+  const predictions = getPredictionsForVDOT(vdot)
 
   return {
     ...emptyResult,
+    source,
     vdot,
-    races: recentRaces.map(({ weight, ...race }) => race),
+    races: predictionEfforts.map(({ weight, ...effort }) => effort),
     raceCount: recentRaces.length,
+    effortCount: predictionEfforts.length,
     predictions,
-    confidence: recentRaces.length >= 3 ? 'medium' : 'low',
+    confidence: source === 'race-results' && recentRaces.length >= 3 ? 'medium' : 'low',
   }
 }
 
@@ -226,7 +286,7 @@ export function estimateVDOTFromRaceEfforts(activities = [], raceTypes = {}, now
   const bestOverall = raceActivities.sort((a, b) => b.vdot - a.vdot)[0]
 
   const recentRaceCount = raceActivities.filter(activity => {
-    const date = Date.parse(activity.start_date_local || activity.start_date || activity.date || '')
+    const date = Date.parse(getActivityDate(activity))
     const daysSince = (now - date) / (1000 * 60 * 60 * 24)
     return Number.isFinite(date) && daysSince >= 0 && daysSince <= 90
   }).length
@@ -245,8 +305,8 @@ export function getTrailRaceHistory(activities = [], raceTypes = {}) {
   return activities
     .filter(activity => {
       const type = String(activity.type || activity.sport || activity.activity_type || '').toLowerCase()
-      const distance = Number(activity.distance || activity.distance_meters || 0)
-      const time = Number(activity.elapsed_time || activity.duration || activity.elapsedTime || activity.moving_time || activity.movingTime || 0)
+      const distance = getActivityDistance(activity)
+      const time = getActivityDuration(activity)
       return raceTypes[getActivityTagKey(activity)] === 'trail'
         && /run|running|trail|koşu/.test(type)
         && distance > 0
@@ -254,10 +314,10 @@ export function getTrailRaceHistory(activities = [], raceTypes = {}) {
     })
     .map(activity => ({
       name: activity.name || 'İsimsiz patika yarışı',
-      distanceMeters: Number(activity.distance || activity.distance_meters || 0),
-      timeSeconds: Number(activity.elapsed_time || activity.duration || activity.elapsedTime || activity.moving_time || activity.movingTime || 0),
+      distanceMeters: getActivityDistance(activity),
+      timeSeconds: getActivityDuration(activity),
       elevationGainMeters: Number(activity.total_elevation_gain ?? activity.elevationGain ?? activity.elevation_gain ?? activity.analysisMetadata?.ascent ?? 0),
-      date: activity.start_date_local || activity.start_date || activity.date || '',
+      date: getActivityDate(activity),
     }))
     .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
 }

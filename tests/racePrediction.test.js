@@ -142,6 +142,7 @@ test('recent road-race predictions weight the last 12 months by recency', () => 
   const result = getRecentRoadRacePredictions(activities, raceTypes, now)
 
   assert.equal(result.vdot, expectedVDOT)
+  assert.equal(result.source, 'race-results')
   assert.equal(result.raceCount, 2)
   assert.equal(result.confidence, 'low')
   assert.deepEqual(result.races.map(race => race.name), ['Recent 10K', 'Older 10K'])
@@ -149,6 +150,26 @@ test('recent road-race predictions weight the last 12 months by recency', () => 
   assert.ok(result.predictions['5K'].timeSeconds < result.predictions['10K'].timeSeconds)
   assert.ok(result.predictions['10K'].timeSeconds < result.predictions['Half Marathon'].timeSeconds)
   assert.ok(result.predictions['Half Marathon'].timeSeconds < result.predictions.Marathon.timeSeconds)
+})
+
+test('recent best-run history supplies cautious predictions when no road races are tagged', () => {
+  const now = Date.parse('2026-11-30T12:00:00.000Z')
+  const activities = [
+    { id: 'fast-10k', type: 'Run', name: 'Fast 10K', distance: 10000, elapsedTime: 0, movingTime: 2400, startDateLocal: '2026-11-01T10:00:00.000Z' },
+    { id: 'steady-5k', type: 'Run', name: 'Steady 5K', distance: 5000, movingTime: 1200, startDateLocal: '2026-10-01T10:00:00.000Z' },
+    { id: 'trail-run', type: 'TrailRun', name: 'Trail run', distance: 10000, movingTime: 2100, startDateLocal: '2026-11-10T10:00:00.000Z' },
+    { id: 'old-run', type: 'Run', name: 'Old run', distance: 10000, movingTime: 2100, startDateLocal: '2025-10-01T10:00:00.000Z' },
+    { id: 'marked-trail', type: 'Run', name: 'Marked trail race', distance: 10000, movingTime: 2100, startDateLocal: '2026-11-20T10:00:00.000Z' },
+  ]
+
+  const result = getRecentRoadRacePredictions(activities, { 'marked-trail': 'trail' }, now)
+
+  assert.equal(result.source, 'best-run-history')
+  assert.equal(result.raceCount, 0)
+  assert.equal(result.effortCount, 2)
+  assert.equal(result.confidence, 'low')
+  assert.deepEqual(result.races.map(run => run.name), ['Fast 10K', 'Steady 5K'])
+  assert.deepEqual(Object.keys(result.predictions), ['5K', '10K', 'Half Marathon', 'Marathon'])
 })
 
 test('recent road-race predictions return an empty model without qualifying races', () => {
