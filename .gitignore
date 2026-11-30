@@ -23,3 +23,11 @@ Antrenman-Paneli-Son-Surumler/Antrenman-Paneli-Paylasilibilerd.html
 
 # Büyük dosyalar (GitHub 100MB limiti aşıyor - Releases'ten indirilir)
 *.exe
+
+# Üretilmiş PDF'ler ve yerel sistem/debug dosyaları (git dışı)
+KULLANIM-KILAVUZU.pdf
+Antrenman-Paneli-Son-Surumler/KULLANIM-KILAVUZU.pdf
+desktop.ini
+build_output.txt
+gitfiles.txt
+lsfiles.txt
