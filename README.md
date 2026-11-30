@@ -109,4 +109,3 @@ npm run preview        # Üretim derlemesini önizleme
 ## Lisans
 
 Bu proje [MIT Lisansı](LICENSE) altında sunulmaktadır.
-

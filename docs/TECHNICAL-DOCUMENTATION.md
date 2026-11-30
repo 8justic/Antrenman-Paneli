@@ -302,7 +302,7 @@ React bileşenleri verileri görüntüler
 | `CREDENTIAL_ENCRYPTION_KEY` | AES-256-GCM anahtarı (64-hex / 32-byte base64) | Yerel dosya üretilir |
 | `FITNESS_DASHBOARD_DATA_DIR` | Kimlik dosyası dizini (test için) | `%APPDATA%\fitness-dashboard\` |
 | `INTERVALS_API_BASE_URL` | Intervals.icu API kökü | `https://intervals.icu/api/v1` |
-| `CLIENT_ORIGIN` | İzin verilen tarayıcı kaynakları (virgülle ayrılmış) | `http://localhost:3000,...` |
+| `CLIENT_ORIGIN` | İzin verilen tarayıcı kaynakları (virgülle ayrılmış) | `localhost` / `127.0.0.1` üzerinde `3000`-`3002` ve `4173` |
 | `VITE_LAB_MODE` | `/lab` deneysel ekranı | `true` |
 | `RATE_LIMIT_WINDOW_MS` | Hız sınırı penceresi (ms) | `60000` |
 | `RATE_LIMIT_MAX` | Hız sınırı maksimum istek | `240` |
