@@ -12,30 +12,28 @@ export default function ConnectionScreen({ initialError, shareableMode = false, 
     <div className="setup-shell">
       <section className="setup-card" aria-labelledby="setup-title">
         <div className="setup-intro">
-          <span className="eyebrow">İLK KURULUM</span>
-          <h1 id="setup-title">Antrenman Veri Kaynağı Seçin</h1>
+          <h1 id="setup-title">Intervals.icu hesabınızı bağlayın</h1>
           <p>
             {shareableMode
-              ? 'Bu paylaşılabilir panel kişisel veri içermez. Kendi API anahtarınızla bağlanın.'
-              : 'Panel, antrenman ve toplanma verilerinizi Intervals.icu hesabınızdan okur.'}
+              ? 'Paylaşılabilir panel kişisel verilerinizi içermez. Kendi hesabınızla bağlanarak antrenman verilerinizi görüntüleyin.'
+              : 'Antrenman ve toparlanma verilerinizi görüntülemek için hesabınızı bağlayın.'}
           </p>
         </div>
 
-        {/* Provider Selection Tabs */}
-        <div className="setup-provider-tabs">
-          <button
-            type="button"
-            className={`provider-tab ${activeProvider === 'intervals' ? 'active' : ''} ${shareableMode && activeProvider === 'intervals' ? '' : 'disabled'}`}
-            onClick={() => setActiveProvider('intervals')}
-            disabled={shareableMode && activeProvider !== 'intervals'}
-            aria-pressed={activeProvider === 'intervals'}
-          >
-            <span className="provider-icon" style={{ backgroundColor: 'var(--color-success)' }}>
-              <span className="provider-letter">I</span>
-            </span>
-            <strong>Intervals.icu</strong>
-          </button>
-          {showStrava && (
+        {showStrava && (
+          <div className="setup-provider-tabs">
+            <button
+              type="button"
+              className={`provider-tab ${activeProvider === 'intervals' ? 'active' : ''} ${shareableMode && activeProvider === 'intervals' ? '' : 'disabled'}`}
+              onClick={() => setActiveProvider('intervals')}
+              disabled={shareableMode && activeProvider !== 'intervals'}
+              aria-pressed={activeProvider === 'intervals'}
+            >
+              <span className="provider-icon" style={{ backgroundColor: 'var(--color-success)' }}>
+                <span className="provider-letter">I</span>
+              </span>
+              <strong>Intervals.icu</strong>
+            </button>
             <button
               type="button"
               className={`provider-tab ${activeProvider === 'strava' ? 'active' : ''}`}
@@ -47,18 +45,10 @@ export default function ConnectionScreen({ initialError, shareableMode = false, 
               </span>
               <strong>Strava</strong>
             </button>
-          )}
-        </div>
-
-        {/* Intervals Section */}
-        <div className={`setup-section ${activeProvider === 'intervals' ? 'active' : 'hidden'}`} id="intervals" data-section="intervals">
-          <div className="setup-section-header">
-            <span className="eyebrow">INTERVALS.ICU</span>
-            <h2 className="setup-section-title">Intervals.icu Bağlantısı</h2>
           </div>
-          <p className="setup-description">
-            Intervals.icu API anahtarınızla veri senkronizasyonu. API anahtarınızı Intervals.icu ayarlar sayfasından alabilirsiniz.
-          </p>
+        )}
+
+        <div className={`setup-section ${activeProvider === 'intervals' ? 'active' : 'hidden'}`} id="intervals" data-section="intervals">
           {initialError && <p className="form-error setup-error" role="alert">{initialError}</p>}
           <CredentialsForm mode="setup" shareableMode={shareableMode} onSaved={onConnected} />
         </div>

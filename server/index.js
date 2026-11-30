@@ -12,7 +12,16 @@ const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const port = Number(process.env.PORT || 8787)
 const intervalsApiBaseUrl = String(process.env.INTERVALS_API_BASE_URL || 'https://intervals.icu/api/v1')
   .replace(/\/+$/, '')
-const allowedOrigins = (process.env.CLIENT_ORIGIN || 'http://localhost:3000,http://127.0.0.1:3000')
+const allowedOrigins = (process.env.CLIENT_ORIGIN || [
+  'http://localhost:3000',
+  'http://127.0.0.1:3000',
+  'http://localhost:3001',
+  'http://127.0.0.1:3001',
+  'http://localhost:3002',
+  'http://127.0.0.1:3002',
+  'http://localhost:4173',
+  'http://127.0.0.1:4173',
+].join(','))
   .split(',')
   .map(origin => origin.trim())
   .filter(Boolean)

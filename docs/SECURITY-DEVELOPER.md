@@ -24,7 +24,7 @@ Her istek için `Host` başlığı kontrol edilir. İzin verilen sunucu isimleri
 
 ### 2.2 Origin / CORS kontrolü (`isLocalOrigin`, `cors`)
 
-Tarayıcı kaynakları (`Origin` başlığı) izinli origin listesine (`CLIENT_ORIGIN`, varsayılan `http://localhost:3000`, `http://127.0.0.1:3000`) karşı kontrol edilir. İzin verilmeyen kaynaklar `403` döner. Masaüstü modunda (`authToken` tanımlıysa) yerel kaynaklar kabul edilir.
+Tarayıcı kaynakları (`Origin` başlığı) izinli origin listesine (`CLIENT_ORIGIN`) karşı kontrol edilir. Varsayılan liste `localhost` ve `127.0.0.1` için Vite portları `3000`-`3002` ile önizleme portu `4173`'ü kapsar; böylece port çakışmalarında Vite'ın seçtiği yedek geliştirme portu da çalışır. İzin verilmeyen kaynaklar `403` döner. Masaüstü modunda (`authToken` tanımlıysa) yerel kaynaklar kabul edilir.
 
 `cors` middleware aynı izinli kaynaklarla yapılandırılmıştır.
 

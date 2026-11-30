@@ -51,7 +51,7 @@ async function startApi(t, env = {}) {
       INTERVALS_API_KEY: '',
       INTERVALS_ATHLETE_ID: '',
       PORT: String(port),
-      CLIENT_ORIGIN: 'http://localhost:3000',
+      CLIENT_ORIGIN: '',
       FITNESS_DASHBOARD_DATA_DIR: dataDirectory,
       CREDENTIAL_ENCRYPTION_KEY: TEST_KEY,
       NODE_ENV: 'test',
@@ -154,6 +154,21 @@ test('API allows configured local origins and rejects other browser origins', as
   const allowedResponse = await fetch(url, { headers: { Origin: 'http://localhost:3000' } })
   assert.equal(allowedResponse.status, 200)
   assert.equal(allowedResponse.headers.get('access-control-allow-origin'), 'http://localhost:3000')
+
+  const fallbackOrigin = 'http://127.0.0.1:3002'
+  const fallbackResponse = await fetch(url, { headers: { Origin: fallbackOrigin } })
+  assert.equal(fallbackResponse.status, 200)
+  assert.equal(fallbackResponse.headers.get('access-control-allow-origin'), fallbackOrigin)
+
+  const deleteResponse = await fetch(`http://127.0.0.1:${port}/api/settings`, {
+    method: 'DELETE',
+    headers: {
+      Origin: fallbackOrigin,
+      'X-Requested-With': 'XMLHttpRequest',
+    },
+  })
+  assert.equal(deleteResponse.status, 200)
+  assert.equal((await deleteResponse.json()).configured, false)
 
   const deniedResponse = await fetch(url, { headers: { Origin: 'https://attacker.example' } })
   assert.equal(deniedResponse.status, 403)
