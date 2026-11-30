@@ -840,26 +840,21 @@ td .tag {
    ========================================================================== */
 
 .tabs {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
   align-items: stretch;
   border-bottom: 1px solid var(--color-border-subtle);
   margin-bottom: var(--space-6);
-  gap: var(--space-4);
-  overflow-x: auto;
-  scrollbar-width: none; /* Firefox */
-  -ms-overflow-style: none; /* IE/Edge */
+  gap: var(--space-3) var(--space-4);
+  overflow: visible;
   padding-bottom: var(--space-1);
-}
-
-.tabs::-webkit-scrollbar {
-  display: none; /* Chrome/Safari */
 }
 
 .tab-group {
   display: flex;
-  flex: 0 0 auto;
   flex-direction: column;
   gap: var(--space-1);
+  min-width: 0;
   padding-top: var(--space-2);
 }
 
@@ -877,7 +872,16 @@ td .tag {
 
 .tab-group-items {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-1);
+}
+
+.tab-group:last-child {
+  grid-column: 1 / -1;
+  border-top: 1px solid var(--color-border-subtle);
+  border-left: 0;
+  padding-top: var(--space-3);
+  padding-left: 0;
 }
 
 .tab-btn {
