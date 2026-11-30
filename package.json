@@ -1,0 +1,100 @@
+{
+  "name": "fitness-dashboard",
+  "version": "1.2.1",
+  "productName": "Antrenman Paneli",
+  "description": "Intervals.icu antrenman ve toparlanma paneli",
+  "author": "Fitness Dashboard",
+  "type": "module",
+  "main": "electron/main.mjs",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "dev:api": "node server/index.js",
+    "dev:all": "concurrently \"node server/index.js\" \"vite --host 127.0.0.1\"",
+    "desktop": "electron .",
+    "desktop:smoke": "electron . --smoke-test",
+    "dist:win": "vite build && electron-builder --win",
+    "build:shareable": "node scripts/build-shareable.mjs",
+    "build:guide-pdf": "node scripts/build-guide-pdf.mjs",
+    "release:build": "vite build && electron-builder --win && node scripts/build-shareable.mjs && node scripts/build-guide-pdf.mjs && node scripts/prepare-release.mjs",
+    "release:prepare": "node scripts/prepare-release.mjs",
+    "test:analysis": "node --test tests/trainingAnalysis.test.js tests/dashboardData.test.js tests/activityAnalysis.test.js tests/offlineSnapshot.test.js tests/shareableApi.test.js tests/activityAnalysisPowerRemoved.test.js tests/weeklySummary.test.js tests/weeklySummaryDialog.test.js tests/trainingDistribution.test.js",
+    "test:security": "node --test tests/serverSecurity.test.js tests/credentialStore.test.js",
+    "test:management": "node --test tests/managementPanel.test.js tests/dashboardHeader.test.js",
+    "test:desktop": "node --test tests/desktopServer.test.js tests/electronSmoke.test.js",
+    "test:packaging": "node --test tests/packaging.test.js",
+    "test:all": "node --test tests/trainingAnalysis.test.js tests/dashboardData.test.js tests/activityAnalysis.test.js tests/offlineSnapshot.test.js tests/shareableApi.test.js tests/activityAnalysisPowerRemoved.test.js tests/weeklySummary.test.js tests/weeklySummaryDialog.test.js tests/trainingDistribution.test.js tests/labAnalysis.test.js tests/shareableBuild.test.js && node --test tests/serverSecurity.test.js tests/credentialStore.test.js tests/shareLinks.test.js && node --test tests/managementPanel.test.js tests/dashboardHeader.test.js && node --test tests/desktopServer.test.js tests/electronSmoke.test.js && node --test tests/packaging.test.js && vite build",
+    "build": "vite build",
+    "preview": "vite preview",
+    "start": "concurrently \"node server/index.js\" \"vite --host 127.0.0.1\""
+  },
+  "dependencies": {
+    "@react-pdf/renderer": "^4.9.0",
+    "axios": "^1.6.0",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.5",
+    "express": "^5.2.1",
+    "fast-xml-parser": "^5.12.1",
+    "fit-file-parser": "^6.2.10",
+    "idb": "^8.0.4",
+    "jwt-simple": "^0.6.1",
+    "prop-types": "^15.8.1",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "recharts": "^2.10.3",
+    "workbox-window": "^7.4.1"
+  },
+  "devDependencies": {
+    "@types/jwt-simple": "^0.5.36",
+    "@vitejs/plugin-react": "^4.2.1",
+    "concurrently": "^10.0.5",
+    "electron": "^45.2.2",
+    "electron-builder": "^26.18.0",
+    "playwright": "^1.56.1",
+    "vite": "^5.0.8",
+    "vite-plugin-pwa": "^2.0.0"
+  },
+  "build": {
+    "appId": "com.intervals.fitnessdashboard",
+    "productName": "Antrenman Paneli",
+    "directories": {
+      "output": "release-build"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "server/**/*",
+      "src/auth/**/*",
+      "src/activities/**/*",
+      "src/utils/**/*",
+      "package.json",
+      "!**/.env",
+      "!**/.env.*",
+      "!.local/**/*",
+      "!tests/**/*",
+      "!docs/**/*",
+      "!management/**/*",
+      "!scripts/**/*",
+      "!**/*.test.js"
+    ],
+    "asarUnpack": [
+      "dist/**/*"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true
+    },
+    "portable": {
+      "artifactName": "AntrenmanPaneli-${version}-portable.exe"
+    }
+  }
+}

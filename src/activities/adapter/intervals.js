@@ -1,0 +1,1 @@
+export { normalizeIntervalsActivity as normalizeIntervals } from '../../auth/providers/intervals.js'

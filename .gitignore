@@ -1,0 +1,30 @@
+# Bağımlılıklar ve derleme çıktıları
+node_modules/
+dist/
+release/
+release-build/
+
+# Ortam ve yerel yapılandırmalar
+.env
+.env.*
+!.env.example
+.local/
+opencode.json
+
+# Üretilmiş dağıtım çıktıları (scripts/ betiklerinin girdi/çıktı yolları kökte)
+Antrenman-Paneli-Paylasilabilir.html
+KULLANIM-KILAVUZU.pdf
+Antrenman-Paneli-Son-Surumler/
+output/
+
+# Projeye ait olmayan klasörler
+repos/
+.superpowers/
+docs/test-results/
+
+# Arşiv ve sistem dosyaları
+*.rar
+*.log
+Thumbs.db
+desktop.ini
+.DS_Store
