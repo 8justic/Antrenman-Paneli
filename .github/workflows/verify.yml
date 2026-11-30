@@ -13,7 +13,7 @@ permissions:
 jobs:
   verify:
     name: Test and secret scan
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     timeout-minutes: 15
     steps:
       - name: Check out source
@@ -28,4 +28,4 @@ jobs:
       - name: Scan tracked files for secrets
         run: npm run check:secrets
       - name: Run test suite and production build
-        run: xvfb-run --auto-servernum npm run test:all
+        run: npm run test:all
