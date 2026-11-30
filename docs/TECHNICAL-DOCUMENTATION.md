@@ -360,7 +360,7 @@ React bileşenleri verileri görüntüler
 
 ## 11. Bilinen Sınırlamalar
 
-- `npm audit` sonucu 2 geliştirme süresi bulgu bırakır (`esbuild` moderate, `vite` high). Bu yalnızca geliştirme sunucusunu etkiler; üretim derlemesi etkilenmez. Düzeltme Vite 8'e kırıcı yükseltme gerektirir.
+- Son denetimde `npm audit`, geliştirme/derleme bağımlılıklarında 11 bulgu (10 moderate, 1 high) bildirdi; `npm audit --omit=dev` üretim bağımlılıklarında bulgu bildirmedi. Bulgular Vite, esbuild, vite-plugin-pwa/workbox ve electron-builder araç zincirini ve geçişli bağımlılıklarını etkiliyor. `npm audit fix --force` kırıcı sürüm yükseltmeleri önerdiğinden uyumluluk ayrı bir dalda test edilmelidir.
 - API yalnızca tek kullanıcıdır; çoklu kullanıcı desteği yok.
 - `/lab` ekranı deneşeldir; `VITE_LAB_MODE=false` ile kapatılabilir.
 - Yönetim paneli (`management/yonetim.html`) dashboard'dan bağımsızdır; ayrı olarak açılır.

@@ -92,7 +92,7 @@ API tarafında Host allowlist, Origin kontrolü, `X-Requested-With` CSRF başlı
 
 ## Bilinen bağımlılık bulguları
 
-`npm audit` sonrasında 2 bulgu kalır: `esbuild` (moderate) ve onu kullanan `vite` (high). Bu bulgu yalnızca geliştirme sunucusunu etkiler; düzeltme Vite 8'e kırıcı yükseltme gerektirir. Yükseltme ayrı bir dalda test edilmelidir; ayrıntı ve takvim `/yonetim.html` panelindeki 4. haftada yer alır. Üretim derlemesi bu bulgudan etkilenmez.
+Son denetimde `npm audit`, geliştirme/derleme bağımlılıklarında 11 bulgu (10 moderate, 1 high) bildirdi; `npm audit --omit=dev` üretim bağımlılıklarında bulgu bildirmedi. Bulgular Vite, esbuild, vite-plugin-pwa/workbox ve electron-builder araç zincirini ve geçişli bağımlılıklarını etkiliyor. `npm audit fix --force` kırıcı sürüm yükseltmeleri önerdiğinden otomatik uygulanmamalı; uyumluluk ayrı bir dalda test edilmelidir. Vite yükseltme planı `/yonetim.html` panelindeki 4. haftada yer alır.
 
 ## Komutlar
 

@@ -157,7 +157,7 @@ Analiz, veri, masaüstü, paketleme ve güvenlik testlerinin hepsi.
 npm audit
 ```
 
-`README.md`'de de belirtildiği gibi `npm audit` sonrasında 2 bulgu kalır: `esbuild` (moderate) ve onu kullanan `vite` (high). Bu bulgu yalnızca geliştirme sunucusunu etkiler; üretim derlemesi etkilenmez. Düzeltme Vite 8'e kırıcı yükseltme gerektirir ve ayrı bir dalda test edilmelidir (`/yonetim.html` panelindeki 4. hafta).
+Son denetimde `npm audit`, geliştirme/derleme bağımlılıklarında 11 bulgu (10 moderate, 1 high) bildirdi; `npm audit --omit=dev` üretim bağımlılıklarında bulgu bildirmedi. Bulgular Vite, esbuild, vite-plugin-pwa/workbox ve electron-builder araç zincirini ve geçişli bağımlılıklarını etkiliyor. `npm audit fix --force` kırıcı sürüm yükseltmeleri önerdiğinden otomatik uygulanmamalı; uyumluluk ayrı bir dalda test edilmelidir (`/yonetim.html` panelindeki 4. hafta).
 
 Yeni bir bağımlılık eklemeden önce `npm audit` çalıştırın ve yüksek/kritik bulguları değerlendirin.
 
