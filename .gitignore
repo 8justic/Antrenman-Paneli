@@ -16,10 +16,12 @@ repos/
 .superpowers/
 docs/test-results/
 
-# NOT: Antrenman-Paneli-Paylasilibilerd.html GitHub Download ZIP ile dağıtılacak (1 MB)
-# KULLANIM-KILAVUZU.pdf
-# Antrenman-Paneli-Son-Surumler/ (bu klasör bulky .exe dosyaları içerir; Releases'ten indirilir)
-# output/
+# Paylaşılabilir HTML dosyası (Download ZIP ile dağıtılacak - 1 MB)
+# Bu dosya Code → Download ZIP ile kullanıcılara sunulacak
+Antrenman-Paneli-Paylasilibilerd.html
 
-# Büyük dosyalar (GitHub 100MB limiti aşıyor - Releases'ten indirilir)
+# Büyük dosyar (GitHub 100MB limiti aşıyor - Releases'ten indirilir)
 *.exe
+
+# Son sürümler klasörü (bu klasör bulky .exe dosyaları içerir; Releases'ten indirilir)
+Antrenman-Paneli-Son-Surumler/
