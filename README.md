@@ -17,14 +17,14 @@ Intervals.icu antrenman ve wellness verilerini sade bir panelde görüntüler.
 
 ## Kurulum
 
-Node.js 20.19+ ve npm gerekir (`package.json` içinde `^20.19.0 || >=22.12.0`).
+Node.js 20.19.x veya 22.12+ ve npm gerekir (`package.json` içinde `^20.19.0 || >=22.12.0`).
 
-```bash
-npm install
-cp .env.example .env
+```powershell
+npm ci
+Copy-Item .env.example .env
 ```
 
-`.env` içine Intervals.icu API anahtarını ve sporcu ID'ni yaz:
+İlk bağlantıda API anahtarınızı ve sporcu ID'nizi uygulamadaki bağlantı ekranına girebilirsiniz. İsterseniz geliştirme ortamında bunları `.env` dosyasındaki `INTERVALS_API_KEY` ve `INTERVALS_ATHLETE_ID` değerlerine de yazabilirsiniz. `.env` dosyasını depoya göndermeyin.
 
 ```env
 INTERVALS_API_KEY=your_api_key
@@ -52,6 +52,8 @@ npm run dev:all
 ```
 
 Arayüz `http://localhost:3000`, API sunucusu `http://localhost:8787` adresindedir.
+
+Hazır Windows kurulum ve portable sürümlerini GitHub [Releases](https://github.com/8justic/Antrenman-Paneli/releases/latest) sayfasından indirebilirsiniz. Kaynak koddan çalıştırmak için yukarıdaki Node.js ve npm adımları gerekir; Windows masaüstü paketlerini üretmek için `npm run release:build` kullanın.
 
 Arayüz masaüstü ve mobil tarayıcı ekranlarına uyumludur. Geliştirme sunucusu güvenlik nedeniyle yalnızca bu bilgisayarda erişilebilir; telefondan veya internet üzerinden kullanmak için kimlik doğrulama ve HTTPS içeren güvenli bir dağıtım yapılandırın. API'yi doğrudan ağa açmayın.
 

@@ -27,14 +27,14 @@ Antrenman Paneli, Intervals.icu platformundan gelen antrenman ve toparlanma (wel
 
 ## 2. Kurulum
 
-Node.js 18+ ve npm gerekir.
+Node.js 20.19.x veya 22.12+ ve npm gerekir.
 
-```bash
-npm install
-cp .env.example .env
+```powershell
+npm ci
+Copy-Item .env.example .env
 ```
 
-`.env` dosyasına Intervals.icu API anahtarını ve sporcu kimliğini yazın:
+İlk bağlantıda Intervals.icu API anahtarınızı ve sporcu kimliğinizi uygulamadaki bağlantı ekranına girebilirsiniz. İsterseniz geliştirme ortamı için bu bilgileri `.env` dosyasına yazın:
 
 ```env
 INTERVALS_API_KEY=your_api_key

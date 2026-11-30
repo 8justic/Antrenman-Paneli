@@ -1,10 +1,11 @@
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
+import { pathToFileURL } from 'node:url'
 
 async function runCommand(cmd, args, cwd) {
   return new Promise((resolve, reject) => {
-    const child = spawn(cmd, args, { cwd, shell: true, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(cmd, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = '', stderr = ''
     child.stdout.on('data', d => stdout += d.toString())
     child.stderr.on('data', d => stderr += d.toString())
@@ -56,7 +57,8 @@ export async function prepareRelease() {
   // Verify no management in asar
   const asarPath = path.resolve('release-build/win-unpacked/resources/app.asar')
   try {
-    const { stdout } = await runCommand('npx', ['@electron/asar', 'list', asarPath], process.cwd())
+    const asarCli = path.resolve('node_modules/@electron/asar/bin/asar.js')
+    const stdout = await runCommand(process.execPath, [asarCli, 'list', asarPath], process.cwd())
     if (stdout.includes('yonetim.html') || stdout.includes('management')) {
       throw new Error('asar contains yonetim.html or management/ - should not be packaged!')
     }
@@ -81,6 +83,6 @@ export async function prepareRelease() {
   console.log(`Artifacts in: ${artifactsDir}`)
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   await prepareRelease()
 }
