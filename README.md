@@ -10,7 +10,7 @@ Intervals.icu antrenman ve wellness verilerini sade bir panelde görüntüler.
 - Tüm kullanılabilir geçmişi arama, sayfalama ve kayıt ayrıntılarıyla inceleme
 - Mevcut verilerden hesaplanan kısa haftalık etkinlik ve CTL değişimleri
 - Etkinlik ayrıntılarında antrenman türü ve aynı günün toparlanma ölçülerine dayalı yerel koç yorumu
-- Yol yarış tahminleri son 12 aydaki açıkça işaretlenmiş sonuçları güncelliğe göre ağırlıklandırır; 5/10/21/42 km grafiğinde gerçek yarışlar ve model eşdeğer süreleri ayrılır. Patika kayıtları ayrı gösterilir.
+- Yol tahminleri son 12 aydaki işaretli yarışları önceliklendirir; yarış yoksa uygun yol koşularından sınırlı güvenli yaklaşık tahmin üretir. 5/10/21/42 km grafiğinde tahminler ve veri girdileri ayrılır. Patika kayıtları ayrı gösterilir.
 - Haberler sekmesinde son 7 günün Türkiye ve uluslararası yol/patika başlıkları, günlük önbellek ve elle yenileme
 - Wellness geçmişinde yalnızca seçilmiş toparlanma ölçüleri
 - `/lab` deneysel ekranında nabız bölgeleri, zirve değerler ve kilometre split'leri
@@ -65,7 +65,7 @@ Arkadaşlarla paylaşmak için üretim sürümünde **Paylaşılabilir uygulamay
 
 Sunucu sporcu profilinden yalnızca görünen adı, ayrıca etkinlik ve wellness kayıtlarını Intervals.icu'dan alır. Fitness geçmişi, wellness kayıtlarındaki CTL, ATL, TSB ve VO₂max değerlerinden oluşturulur. Etkinlik ve wellness sorguları `2000-01-01` tarihinden bugüne kadar olan geçmişi ister. Arayüzdeki tablolar 20 kayıtlık sayfalarla gösterilir; arama ve ayrıntı görünümü tüm alınan kayıtlara erişim sağlar. Etkinliklerdeki koç notları yerel kurallarla üretilir ve aynı tarihin seçilmiş wellness ölçülerini kullanır; bu veriler harici bir AI servisine gönderilmez. Antrenman türü kayıttan doğrulanamadığında tahminde bulunulmaz. Wellness ayrıntıları yalnızca seçilmiş toparlanma ölçülerini gösterir.
 
-Etkinlik ayrıntıları tablonun tamamına yayılır ve koç yorumu yatay bir satırda gösterilir. Her etkinlik için tek bir antrenman etiketi seçilebilir; etiket koç yorumunda otomatik sınıflandırmanın yerine geçer. Yol/patika yarış sınıflandırması bundan bağımsızdır ve yalnızca bu tarayıcıda saklanır. VDOT yol tahminlerine yalnızca açıkça yol yarışı seçilen koşular katılır; sıradan antrenmanlar otomatik yarış sayılmaz. Patika yarışları ayrı bir referans listesinde gösterilir, farklı parkurlar için süre tahmini oluşturulmaz. Bir etkinlik Interval olarak etiketlendiğinde, Intervals.icu'dan kaydedilmiş çalışma aralıkları istenir; bu kayıtlar yoksa hız akışındaki tekrarlı hızlanma/yavaşlamalardan temkinli bir tahmin yapılır. Her tekrarın mesafesi, süresi ve varsa ortalama nabzı gösterilir. Pace tahminleri kaydedilmiş tur olarak sunulmaz. Sayfa yeniden açıldığında “Tur sürelerini göster” seçeneğiyle tekrar verileri yüklenebilir.
+Etkinlik ayrıntıları tablonun tamamına yayılır ve koç yorumu yatay bir satırda gösterilir. Her etkinlik için tek bir antrenman etiketi seçilebilir; etiket koç yorumunda otomatik sınıflandırmanın yerine geçer. Yol/patika yarış sınıflandırması bundan bağımsızdır ve yalnızca bu tarayıcıda saklanır. VDOT yol tahminleri işaretli yarışları önceliklendirir; böyle bir yarış yoksa son 12 aydaki en yüksek VDOT'lu en fazla üç uygun koşudan sınırlı güvenli yaklaşık tahmin üretir. Bu koşular yarış eforu olmayabilir ve yarış sonucu olarak sunulmaz. Patika yarışları ayrı bir referans listesinde gösterilir, farklı parkurlar için süre tahmini oluşturulmaz. Bir etkinlik Interval olarak etiketlendiğinde, Intervals.icu'dan kaydedilmiş çalışma aralıkları istenir; bu kayıtlar yoksa hız akışındaki tekrarlı hızlanma/yavaşlamalardan temkinli bir tahmin yapılır. Her tekrarın mesafesi, süresi ve varsa ortalama nabzı gösterilir. Pace tahminleri kaydedilmiş tur olarak sunulmaz. Sayfa yeniden açıldığında “Tur sürelerini göster” seçeneğiyle tekrar verileri yüklenebilir.
 
 Haberler sekmesi sabit Google Haberler RSS sorgularından son yedi günün başlık, kaynak ve özgün bağlantı bilgisini alır. Yerel API sonuçları bellekte 24 saat saklar; kullanıcı “Haberleri yenile” ile önbelleği yenileyebilir. Antrenman verisi bu isteklere dahil edilmez. RSS akışı kişisel ve ticari olmayan feed okuyucu kullanımı içindir. Paylaşılabilir çevrimdışı sürümde haber listesi yerine kaynak arama bağlantıları gösterilir.
 
@@ -109,4 +109,3 @@ npm run preview        # Üretim derlemesini önizleme
 ## Lisans
 
 Bu proje [MIT Lisansı](LICENSE) altında sunulmaktadır.
-
