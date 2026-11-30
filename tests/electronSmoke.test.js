@@ -38,7 +38,13 @@ test('electron --smoke-test exits 0 with healthy server', async () => {
 
   assert.equal(code, 0, `smoke test exited with code ${code}: ${stdout} ${stderr}`)
 
-  const result = JSON.parse(stdout.trim())
+  const resultLine = stdout
+    .split(/\r?\n/)
+    .map(line => line.trim())
+    .find(line => line.startsWith('{"smoke":'))
+  assert.ok(resultLine, `smoke test did not emit a JSON payload: ${stdout}`)
+
+  const result = JSON.parse(resultLine)
   assert.equal(result.smoke, true)
   assert.equal(result.serverStatus, 200)
   assert.equal(result.originStatus, 200)
