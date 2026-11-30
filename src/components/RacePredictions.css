@@ -1,0 +1,114 @@
+.race-prediction-intro,
+.race-prediction-copy,
+.race-prediction-empty,
+.race-prediction-source-note {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.55;
+}
+
+.race-prediction-intro {
+  margin: var(--space-2) 0 0;
+}
+
+.race-predictions-body {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.race-prediction-section h3 {
+  margin: 0 0 var(--space-2);
+  color: var(--color-text-primary);
+  font-size: var(--font-size-lg);
+}
+
+.race-prediction-copy,
+.race-prediction-empty,
+.race-prediction-source-note {
+  margin: var(--space-2) 0;
+}
+
+.race-confidence {
+  margin: var(--space-3) 0;
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+}
+
+.race-prediction-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0 var(--space-5);
+  margin: 0;
+}
+
+.race-prediction {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.race-prediction dt {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+}
+
+.race-prediction dd {
+  margin: var(--space-1) 0 0;
+}
+
+.race-prediction-time {
+  color: var(--color-text-primary);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-bold);
+  font-variant-numeric: tabular-nums;
+}
+
+.race-prediction-source {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-xs);
+  line-height: 1.5;
+}
+
+.trail-race-history {
+  margin: var(--space-3) 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trail-race-history li {
+  display: grid;
+  grid-template-columns: minmax(140px, 2fr) repeat(3, minmax(90px, 1fr));
+  gap: var(--space-3);
+  align-items: baseline;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.trail-race-history li div {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.trail-race-history strong {
+  color: var(--color-text-primary);
+}
+
+.trail-race-history li div span {
+  font-size: var(--font-size-xs);
+}
+
+.race-prediction-source-note a {
+  display: inline-block;
+  margin-left: var(--space-2);
+  color: var(--color-text-link);
+  text-underline-offset: 0.18em;
+}
+
+@media (max-width: 700px) {
+  .trail-race-history li {
+    grid-template-columns: 1fr 1fr;
+  }
+}

@@ -6,6 +6,7 @@ import jwt from 'jwt-simple'
 import { isAllowedHost, isLocalOrigin, createRateLimiter, requireCsrfHeader, isValidApiKey } from './apiSecurity.js'
 import { buildActivityAnalysis } from '../src/utils/activityAnalysis.js'
 import { generateShareToken, verifyShareToken, checkRouteAllowed } from '../src/utils/shareLinks.js'
+import { getRunningNews } from './newsFeed.js'
 
 const DEFAULT_ORIGINS = [
   'http://localhost:3000',
@@ -53,6 +54,7 @@ export function createDashboardApp({
   rateLimitWindowMs = 60000,
   rateLimitMax = 240,
   verifyCredentials = verifyIntervalsCredentials,
+  fetchNews = getRunningNews,
   logger = console,
 } = {}) {
   if (!credentialStore || typeof credentialStore.get !== 'function') {
@@ -117,6 +119,22 @@ export function createDashboardApp({
       athleteId: info.athleteId || null,
       desktop: Boolean(authToken),
     })
+  })
+
+  app.get('/api/news', async (request, response) => {
+    const refresh = request.query.refresh
+    if (refresh !== undefined && refresh !== '1') {
+      return response.status(400).json({ error: 'Haber yenileme parametresi geçersiz.' })
+    }
+
+    try {
+      response.json(await fetchNews({ refresh: refresh === '1' }))
+    } catch (error) {
+      logger.error?.('Koşu haberleri alınamadı:', error.message)
+      response.status(502).json({
+        error: error.message || 'Haber kaynaklarına ulaşılamadı. Yeniden deneyin.',
+      })
+    }
   })
 
   app.get('/api/settings', async (_request, response) => {

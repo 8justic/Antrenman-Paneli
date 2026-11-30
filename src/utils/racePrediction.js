@@ -3,8 +3,25 @@
  * - VDOT (Running) based on Jack Daniels' formula
  * - Critical Power / W'bal (Cycling) based on Monod-Scherrer model
  */
+import { getActivityTagKey } from './activityTags.js'
 
 // --- VDOT (Running) ---
+
+function calculateRawVDOT(timeSeconds, distanceMeters) {
+  const time = Number(timeSeconds)
+  const distance = Number(distanceMeters)
+  if (!Number.isFinite(time) || !Number.isFinite(distance) || time <= 0 || distance <= 0) return null
+
+  const timeMinutes = time / 60
+  const velocity = distance / timeMinutes
+  const oxygenCost = -4.60 + 0.182258 * velocity + 0.000104 * velocity * velocity
+  const utilization = 0.8
+    + 0.1894393 * Math.exp(-0.012778 * timeMinutes)
+    + 0.2989558 * Math.exp(-0.1932605 * timeMinutes)
+  const vdot = oxygenCost / utilization
+
+  return Number.isFinite(vdot) && vdot > 0 ? vdot : null
+}
 
 /**
  * Calculate VDOT from race time and distance
@@ -13,16 +30,8 @@
  * @returns {number|null} VDOT value
  */
 export function calculateVDOT(timeSeconds, distanceMeters) {
-  if (!timeSeconds || !distanceMeters || timeSeconds <= 0 || distanceMeters <= 0) return null
-
-  // Jack Daniels VDOT polynomial approximation
-  // VDOT = -4.60 + 0.182258 * velocity + 0.000104 * velocity^2
-  // where velocity is in m/min
-  const velocity = distanceMeters / (timeSeconds / 60) // m/min
-
-  const vdot = -4.60 + 0.182258 * velocity + 0.000104 * velocity * velocity
-
-  return Math.round(vdot * 10) / 10
+  const vdot = calculateRawVDOT(timeSeconds, distanceMeters)
+  return vdot === null ? null : Math.round(vdot * 10) / 10
 }
 
 /**
@@ -32,24 +41,30 @@ export function calculateVDOT(timeSeconds, distanceMeters) {
  * @returns {number|null} Predicted time in seconds
  */
 export function predictRaceTimeFromVDOT(vdot, distanceMeters) {
-  if (!vdot || !distanceMeters || vdot <= 0) return null
+  const targetVDOT = Number(vdot)
+  const distance = Number(distanceMeters)
+  if (!Number.isFinite(targetVDOT) || !Number.isFinite(distance) || targetVDOT <= 0 || distance <= 0) return null
 
-  // Inverse of the polynomial: VDOT = -4.60 + 0.182258*v + 0.000104*v^2
-  // Solve for velocity: 0.000104*v^2 + 0.182258*v - (VDOT + 4.60) = 0
-  const a = 0.000104
-  const b = 0.182258
-  const c = -(vdot + 4.60)
+  let low = 1
+  let high = distance * 100
+  const maximumVDOT = calculateRawVDOT(low, distance)
+  const minimumVDOT = calculateRawVDOT(high, distance)
+  if (maximumVDOT === null || maximumVDOT < targetVDOT) return null
+  if (minimumVDOT !== null && minimumVDOT > targetVDOT) return null
 
-  const discriminant = b * b - 4 * a * c
-  if (discriminant < 0) return null
+  for (let iteration = 0; iteration < 80; iteration += 1) {
+    const middle = (low + high) / 2
+    const currentVDOT = calculateRawVDOT(middle, distance)
+    if (currentVDOT === null) {
+      high = middle
+    } else if (currentVDOT > targetVDOT) {
+      low = middle
+    } else {
+      high = middle
+    }
+  }
 
-  const velocity = (-b + Math.sqrt(discriminant)) / (2 * a) // m/min
-
-  if (velocity <= 0) return null
-
-  // time = distance / velocity (in minutes), convert to seconds
-  const timeMinutes = distanceMeters / velocity
-  return Math.round(timeMinutes * 60)
+  return Math.round((low + high) / 2)
 }
 
 /**
@@ -88,37 +103,24 @@ export function getStandardRacePredictions(vdot) {
  * Estimate VDOT from race efforts only (not training runs)
  * Per Jack Daniels methodology: VDOT should be calculated from maximal effort races,
  * not from easy training runs or interval sessions.
- * @param {Array} activities - Array of activities with distance, moving_time, type, name
+ * @param {Array} activities - Activities with distance, time, type and name
+ * @param {Object} raceTypes - Explicit activity classifications keyed by getActivityTagKey
  * @returns {Object} Best VDOT estimate per distance category and source race
  */
-export function estimateVDOTFromRaceEfforts(activities = []) {
-  // Race detection: activity name'de race/yarış/marathon/5k/10k/half/marathon geçmeli
-  // VEYA mesafe 5KM+ olmalı (tipik yarış mesafesi)
-  // TYPE/AD alanı kontrolüyle genişletilmiş tespit
+export function estimateVDOTFromRaceEfforts(activities = [], raceTypes = {}, now = Date.now()) {
   const raceActivities = activities
     .filter(a => {
-      // Desteklenen field'lar: type/sport/activity_type, name, distance/distance_meters, moving_time/duration/elapsedTime/movingTime
       const type = String(a.type || a.sport || a.activity_type || '').toLowerCase()
-      const name = String(a.name || '').toLowerCase()
-      // Distance: assume meters, convert to km
+      const raceType = raceTypes[getActivityTagKey(a)]
       const dist = Number(a.distance || a.distance_meters || 0)
-      const distKm = dist / 1000
-      // Time: seconds - try multiple field names (both snake_case and camelCase)
-      const time = Number(a.moving_time || a.duration || a.elapsedTime || a.movingTime || a.durationSeconds || 0)
-      const isRun = /run|treadmill|trail|koşu/.test(type)
-      // Race/yarış tespiti: name'de race kelimesi VARSAYAYA name kontrolü,
-      // YOKSA type'in 'run' olduğu varsayılır (test verilerinde name eksik olabilir)
-      const isLikelyRaceByName = /race|yarış|marathon|5k|10k|half|maraton|şampiyon|koşu|running/.test(name)
-      const isLikelyRace = isRun ? (isLikelyRaceByName || type === 'run') : isLikelyRaceByName
-      // Sadece race işaretli etkinlikler al; training run'ları dışla
-      return isLikelyRace && distKm >= 3 && time >= 300 // min 5 dakika
+      const time = Number(a.elapsed_time || a.duration || a.elapsedTime || a.moving_time || a.movingTime || a.durationSeconds || 0)
+      const isRun = /run|running|treadmill|trail|koşu/.test(type)
+      return raceType === 'road' && isRun && dist >= 3000 && dist <= 42195 && time >= 300
     })
     .map(a => ({
       ...a,
-      // VDOT: calculate from time and distance
-      // prioritize: moving_time > duration > elapsedTime > movingTime
       vdot: calculateVDOT(
-        a.moving_time || a.duration || a.elapsedTime || a.movingTime || 0,
+        a.elapsed_time || a.duration || a.elapsedTime || a.moving_time || a.movingTime || a.durationSeconds || 0,
         a.distance || a.distance_meters || 0
       ),
       distKm: (Number(a.distance || a.distance_meters || 0) || 0) / 1000,
@@ -150,11 +152,12 @@ export function estimateVDOTFromRaceEfforts(activities = []) {
   // Overall best VDOT (her mesafe arasından en yüksek)
   const bestOverall = raceActivities.sort((a, b) => b.vdot - a.vdot)[0]
 
-  // Confidence based on recency of best race
-  const daysSince = bestOverall.start_date_local ? (Date.now() - new Date(bestOverall.start_date_local).getTime()) / (1000 * 60 * 60 * 24) : 999
-  let confidence = 'low'
-  if (daysSince < 30 && bestOverall.distKm >= 5) confidence = 'high'
-  else if (daysSince < 60 && bestOverall.distKm >= 5) confidence = 'medium'
+  const recentRaceCount = raceActivities.filter(activity => {
+    const date = Date.parse(activity.start_date_local || activity.start_date || activity.date || '')
+    const daysSince = (now - date) / (1000 * 60 * 60 * 24)
+    return Number.isFinite(date) && daysSince >= 0 && daysSince <= 90
+  }).length
+  const confidence = recentRaceCount >= 3 ? 'medium' : 'low'
 
   return {
     vdot: bestOverall?.vdot ?? null,
@@ -163,6 +166,27 @@ export function estimateVDOTFromRaceEfforts(activities = []) {
     bestOverall: bestOverall ?? { vdot: null, source: null },
     confidence,
   }
+}
+
+export function getTrailRaceHistory(activities = [], raceTypes = {}) {
+  return activities
+    .filter(activity => {
+      const type = String(activity.type || activity.sport || activity.activity_type || '').toLowerCase()
+      const distance = Number(activity.distance || activity.distance_meters || 0)
+      const time = Number(activity.elapsed_time || activity.duration || activity.elapsedTime || activity.moving_time || activity.movingTime || 0)
+      return raceTypes[getActivityTagKey(activity)] === 'trail'
+        && /run|running|trail|koşu/.test(type)
+        && distance > 0
+        && time > 0
+    })
+    .map(activity => ({
+      name: activity.name || 'İsimsiz patika yarışı',
+      distanceMeters: Number(activity.distance || activity.distance_meters || 0),
+      timeSeconds: Number(activity.elapsed_time || activity.duration || activity.elapsedTime || activity.moving_time || activity.movingTime || 0),
+      elevationGainMeters: Number(activity.total_elevation_gain ?? activity.elevationGain ?? activity.elevation_gain ?? activity.analysisMetadata?.ascent ?? 0),
+      date: activity.start_date_local || activity.start_date || activity.date || '',
+    }))
+    .sort((a, b) => Date.parse(b.date) - Date.parse(a.date))
 }
 
 /**
@@ -444,13 +468,14 @@ function formatPace(secondsPerKm) {
  * @returns {Object} { running: {...}, cycling: {...} }
  */
 export function getRacePredictions(params = {}) {
-  const { activities = [], fitnessData = [], peaks = {} } = params
+  const { activities = [], raceTypes = {}, fitnessData = [], peaks = {} } = params
 
   // Running predictions via VDOT (from race efforts only)
-  const raceResult = estimateVDOTFromRaceEfforts(activities)
+  const raceResult = estimateVDOTFromRaceEfforts(activities, raceTypes)
   const runningPredictions = Object.keys(raceResult.vdotByDistance || {}).length > 0 
     ? getStandardRacePredictionsByDistance(raceResult.vdotByDistance) 
     : {}
+  const trailRaceHistory = getTrailRaceHistory(activities, raceTypes)
 
   // Cycling predictions via CP
   const cpResult = estimateCPFromActivities(activities)
@@ -462,6 +487,11 @@ export function getRacePredictions(params = {}) {
       vdotConfidence: raceResult.confidence,
       vdotSource: raceResult.bestOverall?.source,
       predictions: runningPredictions,
+    },
+    trail: {
+      history: trailRaceHistory,
+      prediction: null,
+      status: trailRaceHistory.length ? 'reference_only' : 'insufficient_data',
     },
     cycling: {
       cp: cpResult.cp,

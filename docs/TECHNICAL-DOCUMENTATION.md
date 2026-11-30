@@ -207,8 +207,11 @@ Tüm API'ler `http://127.0.0.1:8787/api/` altındadır. Yalnızca yerel erişime
 | POST | `/api/settings` | API anahtarı ve sporcu ID kaydeder | Hayır (CSRF) |
 | DELETE | `/api/settings` | Kimlik bilgilerini siler | Hayır (CSRF) |
 | GET | `/api/dashboard` | Dashboard verileri (atlete, etkinlik, wellness) | Evet |
+| GET | `/api/news` | Son 7 günün yol/patika haber başlıkları; `?refresh=1` günlük önbelleği elle yeniler | Hayır |
 | GET | `/api/activities/:id/intervals` | Etkinlik tur verileri | Evet |
 | GET | `/api/activities/:id/analysis` | Etkinlik analizi (nabız, split, zirve) | Evet |
+
+Haber uç noktası kullanıcı antrenman verisini kullanmaz. Kaynaklar sabit Google Haberler RSS sorgularıdır; sonuçlar bellekte 24 saat tutulur ve yalnızca başlık, yayıncı, yayın zamanı ve makale bağlantısı döndürülür. RSS koşulları kişisel, ticari olmayan feed okuyucu kullanımını sınırlar.
 
 ### Güvenlik Katmanları
 

@@ -20,15 +20,16 @@ import ViolinPlot from './ViolinPlot'
 import ActivityHeatmap from './ActivityHeatmap'
 import CoachNotes from './CoachNotes'
 import RacePredictions from './RacePredictions'
+import NewsFeed from './NewsFeed'
 import { ACTIVITY_TAG_STORAGE_KEY, getActivityTagKey, parseActivityTags } from '../utils/activityTags'
 import { getActivityIntervals } from '../services/intervalsApi'
+import { RACE_TYPE_STORAGE_KEY, parseRaceTypes } from '../utils/raceClassification'
 import { downloadShareableDashboard } from '../utils/offlineSnapshot'
 import { buildDataQuality } from '../utils/dataQuality'
 import { buildHrvBaseline } from '../utils/hrvModel'
 import { buildLoadModel, projectFutureLoad } from '../utils/loadModel'
 import { buildReadinessSummary } from '../utils/readinessModel'
 import { buildSleepBaseline } from '../utils/sleepModel'
-import { getRacePredictions } from '../utils/racePrediction'
 import {
   filterFitnessHistory,
   formatDistance,
@@ -70,6 +71,8 @@ export default function Dashboard({
   const [activeTab, setActiveTab] = useState('overview')
   const [activityTags, setActivityTags] = useState({})
   const [activityTagError, setActivityTagError] = useState('')
+  const [raceTypes, setRaceTypes] = useState({})
+  const [raceTypeError, setRaceTypeError] = useState('')
   const [activityIntervalDetails, setActivityIntervalDetails] = useState({})
   const [showProviderManager, setShowProviderManager] = useState(false)
   const [connectedProviders, setConnectedProviders] = useState([])
@@ -93,6 +96,15 @@ export default function Dashboard({
     } catch (error) {
       console.error('Etkinlik etiketleri tarayıcıdan okunamadı.', error)
       setActivityTagError('Etkinlik etiketleri tarayıcıdan okunamadı; yeni seçimler bu cihazda saklanamayabilir.')
+    }
+  }, [])
+
+  useEffect(() => {
+    try {
+      setRaceTypes(parseRaceTypes(window.localStorage.getItem(RACE_TYPE_STORAGE_KEY)))
+    } catch (error) {
+      console.error('Yarış sınıflandırmaları tarayıcıdan okunamadı.', error)
+      setRaceTypeError('Yarış sınıflandırmaları okunamadı; yeni seçimler bu cihazda saklanamayabilir.')
     }
   }, [])
 
@@ -185,6 +197,22 @@ export default function Dashboard({
     if (tag === 'interval') loadActivityIntervals(activity)
   }
 
+  function updateRaceType(activity, raceType) {
+    const key = getActivityTagKey(activity)
+    const nextTypes = { ...raceTypes }
+    if (raceType) nextTypes[key] = raceType
+    else delete nextTypes[key]
+    setRaceTypes(nextTypes)
+
+    try {
+      window.localStorage.setItem(RACE_TYPE_STORAGE_KEY, JSON.stringify(nextTypes))
+      setRaceTypeError('')
+    } catch (error) {
+      console.error('Yarış sınıflandırması tarayıcıya kaydedilemedi.', error)
+      setRaceTypeError('Yarış sınıflandırması tarayıcıya kaydedilemedi.')
+    }
+  }
+
   async function loadActivityIntervals(activity) {
     const key = getActivityTagKey(activity)
     if (activityIntervalDetails[key]?.status === 'loading' || activityIntervalDetails[key]?.status === 'loaded') return
@@ -253,12 +281,6 @@ export default function Dashboard({
   )
   const fitnessTrend = getFitnessTrendInsight(fitnessData)
 
-  // Race predictions
-  const racePredictions = useMemo(
-    () => getRacePredictions({ activities: activitiesData, fitnessData, peaks: {} }),
-    [activitiesData, fitnessData]
-  )
-
   // Load model projections
   const loadProjections = useMemo(
     () => projectFutureLoad(loadModel, 14, 0),
@@ -279,6 +301,7 @@ export default function Dashboard({
     { id: 'ai-coach', label: '🤖 AI Koç' },
     { id: 'heatmap', label: 'Isı Haritası' },
     { id: 'predictions', label: 'Yarış Tahminleri' },
+    { id: 'news', label: 'Haberler' },
     { id: 'watch', label: 'Akıllı Saat' },
     { id: 'calendar', label: 'Takvim' },
     { id: 'distribution', label: 'Dağılım' },
@@ -502,8 +525,10 @@ export default function Dashboard({
             )}
 
             {activeTab === 'predictions' && (
-              <RacePredictions activities={activitiesData} />
+              <RacePredictions activities={activitiesData} raceTypes={raceTypes} />
             )}
+
+            {activeTab === 'news' && <NewsFeed shareableMode={shareableMode} />}
 
             {activeTab === 'watch' && (
               <WatchDashboard
@@ -543,6 +568,8 @@ export default function Dashboard({
                         wellnessHistory={wellnessData}
                         selectedTag={activityTags[getActivityTagKey(activity)] || ''}
                         onTagChange={tag => updateActivityTag(activity, tag)}
+                        raceType={raceTypes[getActivityTagKey(activity)] || ''}
+                        onRaceTypeChange={raceType => updateRaceType(activity, raceType)}
                         intervalDetails={activityIntervalDetails[getActivityTagKey(activity)]}
                         onLoadIntervals={loadActivityIntervals}
                       />
@@ -550,6 +577,7 @@ export default function Dashboard({
                   />
                 </div>
                 {activityTagError && <p className="mt-2 text-red-600 text-sm">{activityTagError}</p>}
+                {raceTypeError && <p className="mt-2 text-red-600 text-sm">{raceTypeError}</p>}
               </div>
             )}
 

@@ -3,6 +3,7 @@ import { getActivityCoachContext } from '../utils/wellnessCoach'
 import { formatDistance, formatDuration } from '../utils/trainingAnalysis'
 import { formatRecordValue } from '../utils/dashboardView'
 import { ACTIVITY_TAG_OPTIONS } from '../utils/activityTags'
+import { RACE_TYPE_OPTIONS } from '../utils/raceClassification'
 import { formatPacePerKm, formatSplitDuration, getRepeatedDistanceLabel, getWorkSplits } from '../utils/activityIntervals'
 
 // Local activity analysis data extraction
@@ -27,6 +28,8 @@ export default function ActivityCoachDetails({
   wellnessHistory,
   selectedTag,
   onTagChange,
+  raceType,
+  onRaceTypeChange,
   intervalDetails,
   onLoadIntervals,
 }) {
@@ -113,6 +116,22 @@ export default function ActivityCoachDetails({
             ))}
           </select>
         </label>
+        <label className="activity-tag-control">
+          Yarış sınıflandırması
+          <select
+            aria-label={`${activity.name || 'Etkinlik'} yarış sınıflandırması`}
+            value={raceType || ''}
+            onChange={event => onRaceTypeChange(event.target.value)}
+          >
+            <option value="">Yarış değil</option>
+            {RACE_TYPE_OPTIONS.map(option => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </label>
+        <p className="muted-copy">
+          Yalnızca tamamlanmış gerçek yarışları veya yarış eforlarını işaretleyin; normal antrenmanları boş bırakın.
+        </p>
       </section>
 
       {context.workoutType === 'interval' && (

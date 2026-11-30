@@ -92,3 +92,12 @@ test('packaged build includes every local module imported by the desktop app', (
     `These source files are imported by the desktop app but not matched by build.files: ${notPackaged.join(', ')}`,
   )
 })
+
+test('Windows release builds the installer and portable executable expected by release preparation', () => {
+  const packageJson = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'))
+  const windowsTargets = packageJson.build?.win?.target
+
+  assert.ok(Array.isArray(windowsTargets), 'package.json build.win.target must be an array')
+  assert.ok(windowsTargets.includes('nsis'), 'Windows release must build the Setup installer')
+  assert.ok(windowsTargets.includes('portable'), 'Windows release must build the portable executable')
+})

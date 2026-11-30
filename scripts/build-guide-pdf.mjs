@@ -2,14 +2,15 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
 import { once } from 'node:events'
+import { pathToFileURL } from 'node:url'
 
 function escapeHtml(text) {
   return text
-    .replaceAll('&', '&')
-    .replaceAll('<', '<')
-    .replaceAll('>', '>')
-    .replaceAll('"', '"')
-    .replaceAll("'", "'")
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;')
 }
 
 function markdownToHtml(markdown) {
@@ -64,7 +65,7 @@ function markdownToHtml(markdown) {
 }
 
 function parseInline(text) {
-  return text
+  return escapeHtml(text)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
     .replace(/`(.+?)`/g, '<code>$1</code>')
@@ -102,10 +103,10 @@ ${body}
 </html>`
 }
 
-export async function buildGuidePdf({ inputPath, outputPath }) {
+export async function buildGuidePdf({ inputPath, outputPath, title = 'Antrenman Paneli Kullanım Kılavuzu' }) {
   const markdown = await fs.readFile(inputPath, 'utf8')
   const body = markdownToHtml(markdown)
-  const html = createHtmlTemplate('Antrenman Paneli Kullanım Kılavuzu', body)
+  const html = createHtmlTemplate(title, body)
 
   const tempHtmlPath = path.join(path.dirname(outputPath), `temp-guide-${Date.now()}.html`)
   await fs.writeFile(tempHtmlPath, html, 'utf8')
@@ -137,7 +138,7 @@ export async function buildGuidePdf({ inputPath, outputPath }) {
 
 export { markdownToHtml }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const input = path.resolve('KULLANIM-KILAVUZU.md')
   const output = path.resolve('KULLANIM-KILAVUZU.pdf')
   await buildGuidePdf({ inputPath: input, outputPath: output })

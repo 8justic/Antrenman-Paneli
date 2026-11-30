@@ -10,6 +10,8 @@ Intervals.icu antrenman ve wellness verilerini sade bir panelde görüntüler.
 - Tüm kullanılabilir geçmişi arama, sayfalama ve kayıt ayrıntılarıyla inceleme
 - Mevcut verilerden hesaplanan kısa haftalık etkinlik ve CTL değişimleri
 - Etkinlik ayrıntılarında antrenman türü ve aynı günün toparlanma ölçülerine dayalı yerel koç yorumu
+- Yol yarış tahminleri yalnızca açıkça işaretlenmiş yarışlardan hesaplanır; patika kayıtları ayrı gösterilir
+- Haberler sekmesinde son 7 günün Türkiye ve uluslararası yol/patika başlıkları, günlük önbellek ve elle yenileme
 - Wellness geçmişinde yalnızca seçilmiş toparlanma ölçüleri
 - `/lab` deneysel ekranında nabız bölgeleri, zirve değerler ve kilometre split'leri
 - Yönetim paneli (`management/yonetim.html`) bağımsız, çevrimdışı 8 haftalık mühendislik/bakım paneli; dashboard'a dahil değil
@@ -17,14 +19,14 @@ Intervals.icu antrenman ve wellness verilerini sade bir panelde görüntüler.
 
 ## Kurulum
 
-Node.js 20.19+ ve npm gerekir (`package.json` içinde `^20.19.0 || >=22.12.0`).
+Node.js 20.19.x veya 22.12+ ve npm gerekir (`package.json` içinde `^20.19.0 || >=22.12.0`).
 
-```bash
-npm install
-cp .env.example .env
+```powershell
+npm ci
+Copy-Item .env.example .env
 ```
 
-`.env` içine Intervals.icu API anahtarını ve sporcu ID'ni yaz:
+İlk bağlantıda API anahtarınızı ve sporcu ID'nizi uygulamadaki bağlantı ekranına girebilirsiniz. İsterseniz geliştirme ortamında bunları `.env` dosyasındaki `INTERVALS_API_KEY` ve `INTERVALS_ATHLETE_ID` değerlerine de yazabilirsiniz. `.env` dosyasını depoya göndermeyin.
 
 ```env
 INTERVALS_API_KEY=your_api_key
@@ -53,6 +55,8 @@ npm run dev:all
 
 Arayüz `http://localhost:3000`, API sunucusu `http://localhost:8787` adresindedir.
 
+Hazır Windows kurulum ve portable sürümlerini GitHub [Releases](https://github.com/8justic/Antrenman-Paneli/releases/latest) sayfasından indirebilirsiniz. Kaynak koddan çalıştırmak için yukarıdaki Node.js ve npm adımları gerekir; Windows masaüstü paketlerini üretmek için `npm run release:build` kullanın.
+
 Arayüz masaüstü ve mobil tarayıcı ekranlarına uyumludur. Geliştirme sunucusu güvenlik nedeniyle yalnızca bu bilgisayarda erişilebilir; telefondan veya internet üzerinden kullanmak için kimlik doğrulama ve HTTPS içeren güvenli bir dağıtım yapılandırın. API'yi doğrudan ağa açmayın.
 
 Arkadaşlarla paylaşmak için üretim sürümünde **Paylaşılabilir uygulamayı indir** düğmesini kullanın. Tek HTML dosyası tam panel arayüzünü içerir ve kişisel verilerinizi veya API anahtarınızı içermez. Dosyayı alan kişiler kendi Intervals.icu API anahtarlarını ve sporcu ID'lerini girerek kendi hesaplarına bağlanır. Bu kullanım için internet bağlantısı gerekir; API anahtarı yalnızca açık sekmenin belleğinde tutulur ve doğrudan Intervals.icu'ya HTTPS üzerinden gönderilir, tarayıcı kalıcı deposuna yazılmaz. Paylaşılabilir dosya harita veya GPS izi içermez; üçüncü taraf harita hizmetine istek göndermez. Dosyayı yalnızca güvendiğiniz kişilerle paylaşın.
@@ -61,7 +65,9 @@ Arkadaşlarla paylaşmak için üretim sürümünde **Paylaşılabilir uygulamay
 
 Sunucu sporcu profilinden yalnızca görünen adı, ayrıca etkinlik ve wellness kayıtlarını Intervals.icu'dan alır. Fitness geçmişi, wellness kayıtlarındaki CTL, ATL, TSB ve VO₂max değerlerinden oluşturulur. Etkinlik ve wellness sorguları `2000-01-01` tarihinden bugüne kadar olan geçmişi ister. Arayüzdeki tablolar 20 kayıtlık sayfalarla gösterilir; arama ve ayrıntı görünümü tüm alınan kayıtlara erişim sağlar. Etkinliklerdeki koç notları yerel kurallarla üretilir ve aynı tarihin seçilmiş wellness ölçülerini kullanır; bu veriler harici bir AI servisine gönderilmez. Antrenman türü kayıttan doğrulanamadığında tahminde bulunulmaz. Wellness ayrıntıları yalnızca seçilmiş toparlanma ölçülerini gösterir.
 
-Etkinlik ayrıntıları tablonun tamamına yayılır ve koç yorumu yatay bir satırda gösterilir. Her etkinlik için tek bir antrenman etiketi seçilebilir; etiket koç yorumunda otomatik sınıflandırmanın yerine geçer. Seçimler yalnızca bu tarayıcıda saklanır ve “Otomatik algıla” seçeneğiyle kaldırılabilir. Bir etkinlik Interval olarak etiketlendiğinde, Intervals.icu'dan kaydedilmiş çalışma aralıkları istenir; bu kayıtlar yoksa hız akışındaki tekrarlı hızlanma/yavaşlamalardan temkinli bir tahmin yapılır. Her tekrarın mesafesi, süresi ve varsa ortalama nabzı gösterilir. Pace tahminleri kaydedilmiş tur olarak sunulmaz. Sayfa yeniden açıldığında “Tur sürelerini göster” seçeneğiyle tekrar verileri yüklenebilir.
+Etkinlik ayrıntıları tablonun tamamına yayılır ve koç yorumu yatay bir satırda gösterilir. Her etkinlik için tek bir antrenman etiketi seçilebilir; etiket koç yorumunda otomatik sınıflandırmanın yerine geçer. Yol/patika yarış sınıflandırması bundan bağımsızdır ve yalnızca bu tarayıcıda saklanır. VDOT yol tahminlerine yalnızca açıkça yol yarışı seçilen koşular katılır; sıradan antrenmanlar otomatik yarış sayılmaz. Patika yarışları ayrı bir referans listesinde gösterilir, farklı parkurlar için süre tahmini oluşturulmaz. Bir etkinlik Interval olarak etiketlendiğinde, Intervals.icu'dan kaydedilmiş çalışma aralıkları istenir; bu kayıtlar yoksa hız akışındaki tekrarlı hızlanma/yavaşlamalardan temkinli bir tahmin yapılır. Her tekrarın mesafesi, süresi ve varsa ortalama nabzı gösterilir. Pace tahminleri kaydedilmiş tur olarak sunulmaz. Sayfa yeniden açıldığında “Tur sürelerini göster” seçeneğiyle tekrar verileri yüklenebilir.
+
+Haberler sekmesi sabit Google Haberler RSS sorgularından son yedi günün başlık, kaynak ve özgün bağlantı bilgisini alır. Yerel API sonuçları bellekte 24 saat saklar; kullanıcı “Haberleri yenile” ile önbelleği yenileyebilir. Antrenman verisi bu isteklere dahil edilmez. RSS akışı kişisel ve ticari olmayan feed okuyucu kullanımı içindir. Paylaşılabilir çevrimdışı sürümde haber listesi yerine kaynak arama bağlantıları gösterilir.
 
 ## Deneysel Lab (`/lab`)
 

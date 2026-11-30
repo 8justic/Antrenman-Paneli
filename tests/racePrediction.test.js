@@ -5,6 +5,7 @@ import {
   predictRaceTimeFromVDOT,
   getStandardRacePredictions,
   estimateVDOTFromRaceEfforts,
+  getTrailRaceHistory,
   calculateCriticalPower,
   predictPowerFromCP,
   calculateWPrimeBalance,
@@ -17,15 +18,26 @@ import {
 test('calculateVDOT returns valid VDOT for known performances', () => {
   // 5K in 20:00 (1200s) 
   const vdot5k = calculateVDOT(1200, 5000)
-  assert.ok(vdot5k !== null && vdot5k > 30 && vdot5k < 70)
+  assert.ok(vdot5k !== null && Math.abs(vdot5k - 49.8) < 0.2)
 
   // Marathon in 3:30:00 (12600s)
   const vdotMarathon = calculateVDOT(12600, 42195)
   assert.ok(vdotMarathon !== null && vdotMarathon > 30 && vdotMarathon < 70)
+  assert.ok(Math.abs(vdotMarathon - 44.6) < 0.2)
 
   // 10K in 40:00 (2400s)
   const vdot10k = calculateVDOT(2400, 10000)
   assert.ok(vdot10k !== null && vdot10k > 30 && vdot10k < 70)
+  assert.ok(Math.abs(vdot10k - 51.9) < 0.2)
+})
+
+test('VDOT inverse accounts for race duration and returns the reference result', () => {
+  const vdot = calculateVDOT(1200, 5000)
+  const predictedTime = predictRaceTimeFromVDOT(vdot, 5000)
+
+  assert.ok(Math.abs(predictedTime - 1200) <= 5)
+  assert.equal(predictRaceTimeFromVDOT(-1, 5000), null)
+  assert.equal(predictRaceTimeFromVDOT(45, 0), null)
 })
 
 test('calculateVDOT returns null for invalid inputs', () => {
@@ -64,31 +76,52 @@ test('getStandardRacePredictions returns all standard distances', () => {
   predictions['Marathon'].pacePerKm // Should have pace
 })
 
-test('estimateVDOTFromRaceEfforts finds best VDOT from running activities', () => {
+test('estimateVDOTFromRaceEfforts uses explicitly tagged road races only', () => {
   const activities = [
-    { type: 'Run', distance: 5000, moving_time: 1200, start_date_local: '2026-10-20T08:00:00' },
-    { type: 'Run', distance: 10000, moving_time: 2500, start_date_local: '2026-10-15T08:00:00' },
-    { type: 'Run', distance: 21097, moving_time: 5500, start_date_local: '2026-09-01T08:00:00' },
+    { id: 'road-5k', type: 'Run', distance: 5000, moving_time: 1200, start_date_local: '2026-10-20T08:00:00' },
+    { id: 'road-10k', type: 'Run', distance: 10000, moving_time: 2500, start_date_local: '2026-10-15T08:00:00' },
+    { id: 'road-half', type: 'Run', distance: 21097, moving_time: 5500, start_date_local: '2026-09-01T08:00:00' },
     { type: 'Ride', distance: 50000, moving_time: 7200, start_date_local: '2026-10-18T08:00:00' }, // Non-run
-    { type: 'Run', distance: 800, moving_time: 300, start_date_local: '2026-10-25T08:00:00' }, // Too short
+    { id: 'training', type: 'Run', distance: 8000, moving_time: 3000, start_date_local: '2026-10-25T08:00:00' },
+    { id: 'trail-race', type: 'TrailRun', distance: 5000, moving_time: 1500, start_date_local: '2026-10-25T08:00:00' },
   ]
 
-  const result = estimateVDOTFromRaceEfforts(activities)
+  const raceTypes = {
+    'road-5k': 'road',
+    'road-10k': 'road',
+    'road-half': 'road',
+    'trail-race': 'trail',
+  }
+  const result = estimateVDOTFromRaceEfforts(activities, raceTypes, Date.parse('2026-11-18T12:00:00.000Z'))
   assert.ok(result.vdot !== null)
   assert.ok(result.vdot > 30 && result.vdot < 70)
   assert.ok(result.source)
-  assert.ok(result.source.distance >= 5000) // Should pick the best valid run
-  assert.ok(['high', 'medium', 'low'].includes(result.confidence))
+  assert.ok(result.source.id.startsWith('road-'))
+  assert.equal(result.confidence, 'medium')
 })
 
 test('estimateVDOTFromRaceEfforts returns null for no running activities', () => {
   const activities = [
     { type: 'Ride', distance: 50000, moving_time: 7200 },
     { type: 'Swim', distance: 2000, moving_time: 3600 },
+    { type: 'Run', distance: 5000, moving_time: 1200 },
   ]
   const result = estimateVDOTFromRaceEfforts(activities)
   assert.equal(result.vdot, null)
   assert.equal(result.confidence, 'none')
+})
+
+test('trail race history remains separate and retains course elevation data', () => {
+  const activities = [
+    { id: 'trail-1', type: 'TrailRun', name: 'Dağ Parkuru', distance: 25000, moving_time: 14400, total_elevation_gain: 1300 },
+    { id: 'road-1', type: 'Run', name: 'Road race', distance: 10000, moving_time: 2700 },
+  ]
+
+  const history = getTrailRaceHistory(activities, { 'trail-1': 'trail', 'road-1': 'road' })
+
+  assert.equal(history.length, 1)
+  assert.equal(history[0].name, 'Dağ Parkuru')
+  assert.equal(history[0].elevationGainMeters, 1300)
 })
 
 // --- Critical Power Tests ---
@@ -174,13 +207,14 @@ test('estimateCPFromActivities aggregates peaks from cycling activities', () => 
 
 test('getRacePredictions returns both running and cycling predictions', () => {
   const activities = [
-    { type: 'Run', distance: 10000, moving_time: 2400, start_date_local: '2026-10-20T08:00:00' },
+    { id: 'road-race', type: 'Run', distance: 10000, moving_time: 2400, start_date_local: '2026-10-20T08:00:00' },
     { type: 'Ride', peaks: { peak5min: 300, peak20min: 250, peak60min: 220 } },
   ]
 
-  const result = getRacePredictions({ activities })
+  const result = getRacePredictions({ activities, raceTypes: { 'road-race': 'road' } })
   assert.ok(result.running.vdot !== null)
   assert.ok(Object.keys(result.running.predictions).length > 0)
+  assert.equal(result.trail.status, 'insufficient_data')
   // CP might be null if peaks don't have enough data points
   if (result.cycling.cp !== null) {
     assert.ok(Object.keys(result.cycling.predictions).length > 0)

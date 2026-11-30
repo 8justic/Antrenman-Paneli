@@ -248,6 +248,13 @@ export async function getDashboardData(signal) {
   return request('/api/dashboard', { signal })
 }
 
+export async function getRunningNews({ refresh = false, signal } = {}) {
+  if (isShareableMode()) {
+    throw new Error('Haber akışı paylaşılabilir çevrimdışı sürümde kullanılamıyor.')
+  }
+  return request(`/api/news${refresh ? '?refresh=1' : ''}`, { signal })
+}
+
 export async function getActivityIntervals(activityId, signal) {
   if (isShareableMode()) return requestActivityIntervals(activityId, signal)
   return request(`/api/activities/${encodeURIComponent(activityId)}/intervals`, { signal })
