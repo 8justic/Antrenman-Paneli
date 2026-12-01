@@ -12,7 +12,7 @@ const AUTH_TOKEN = 'test-app-token-123'
 async function withTempStore() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'fitness-test-'))
   const filePath = path.join(dir, 'credentials.json')
-  const store = createCredentialStore({ filePath, logger: { warn() {} } })
+  const store = createCredentialStore({ filePath, logger: { warn() {} }, env: {} })
   return { dir, filePath, store }
 }
 

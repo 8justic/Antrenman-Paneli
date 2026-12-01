@@ -155,6 +155,7 @@ test('tampered ciphertext is rejected without crashing the store', async t => {
     encrypt: encryption.encrypt,
     decrypt: encryption.decrypt,
     logger: silentLogger,
+    env: {}, // Mock env to avoid picking up system INTERVALS_API_KEY
   })
   await store.save({ apiKey: 'secret-key-value', athleteId: 'i123456' })
 
@@ -167,6 +168,7 @@ test('tampered ciphertext is rejected without crashing the store', async t => {
     encrypt: encryption.encrypt,
     decrypt: encryption.decrypt,
     logger: silentLogger,
+    env: {}, // Mock env to avoid picking up system INTERVALS_API_KEY
   })
   assert.equal(await freshStore.get(), null)
 })
@@ -193,6 +195,7 @@ test('clear removes both the encrypted file and the legacy file', async t => {
     encrypt: encryption.encrypt,
     decrypt: encryption.decrypt,
     logger: silentLogger,
+    env: {}, // Mock env to avoid picking up system INTERVALS_API_KEY
   })
   await store.save({ apiKey: 'new-secret-key', athleteId: 'i123456' })
 
