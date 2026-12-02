@@ -1,0 +1,332 @@
+/* ==========================================================================
+   Readiness Badge
+   ========================================================================== */
+
+.readiness-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-full);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  border: 2px solid;
+  white-space: nowrap;
+}
+
+.readiness-badge.compact {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--font-size-xs);
+}
+
+.badge-icon {
+  font-size: 1em;
+  line-height: 1;
+}
+
+.badge-label {
+  font-weight: var(--font-weight-semibold);
+}
+
+.badge-score {
+  font-weight: var(--font-weight-bold);
+  font-size: var(--font-size-base);
+  background: rgba(255,255,255,0.2);
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+}
+
+/* Card variant */
+.readiness-badge-card {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xl);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  transition: box-shadow var(--transition-fast), border-color var(--transition-fast);
+  min-width: 280px;
+}
+
+.readiness-badge-card:hover {
+  box-shadow: var(--shadow-md);
+  border-color: var(--color-border-default);
+}
+
+.readiness-badge-card.clickable {
+  cursor: pointer;
+}
+
+.readiness-badge-card.clickable:active {
+  transform: scale(0.99);
+}
+
+.readiness-badge-card:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+/* Badge Header */
+.badge-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.badge-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-lg);
+  border: 2px solid;
+  flex: 1;
+  min-width: 0;
+}
+
+.badge-icon {
+  font-size: var(--font-size-2xl);
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.badge-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.badge-label {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.badge-athlete {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  font-weight: var(--font-weight-medium);
+}
+
+.badge-score-circle {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  border: 4px solid;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: var(--color-bg-surface);
+}
+
+.badge-score-value {
+  font-size: var(--font-size-2xl);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  color: var(--color-text-primary);
+}
+
+.badge-score-label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Factors */
+.badge-factors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border-subtle);
+}
+
+.factor-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.factor-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.factor-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-medium);
+}
+
+.factor-label span:first-child {
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.factor-value {
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+}
+
+.factor-track {
+  height: 6px;
+  background: var(--color-bg-canvas);
+  border-radius: var(--radius-full);
+  overflow: hidden;
+  position: relative;
+}
+
+.factor-fill {
+  height: 100%;
+  border-radius: var(--radius-full);
+  transition: width var(--transition-normal), background var(--transition-fast);
+  background: var(--factor-color, var(--color-primary));
+  position: relative;
+}
+
+.factor-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 50%, transparent 100%);
+  animation: shimmer 2s infinite;
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+/* Description */
+.badge-description {
+  padding: var(--space-3);
+  background: var(--color-bg-canvas);
+  border-radius: var(--radius-lg);
+  border-left: 4px solid;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+  line-height: var(--line-height-relaxed);
+}
+
+/* Action Hint */
+.badge-action-hint {
+  padding: var(--space-2) var(--space-3);
+  background: var(--color-primary-light);
+  border-radius: var(--radius-lg);
+  font-size: var(--font-size-xs);
+  color: var(--color-primary);
+  text-align: center;
+  font-weight: var(--font-weight-medium);
+  animation: pulse-soft 2s infinite;
+}
+
+@keyframes pulse-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+
+/* Compact Card */
+.readiness-badge-card.compact {
+  padding: var(--space-3);
+  min-width: 240px;
+}
+
+.readiness-badge-card.compact .badge-header {
+  gap: var(--space-2);
+}
+
+.readiness-badge-card.compact .badge-score-circle {
+  width: 56px;
+  height: 56px;
+  border-width: 3px;
+}
+
+.readiness-badge-card.compact .badge-score-value {
+  font-size: var(--font-size-xl);
+}
+
+.readiness-badge-card.compact .factor-row {
+  gap: var(--space-2);
+}
+
+.readiness-badge-card.compact .badge-description {
+  display: none;
+}
+
+/* Status-specific adjustments */
+.readiness-badge-card.optimal,
+.readiness-badge-card.good {
+  /* Green theme handled by inline styles */
+}
+
+.readiness-badge-card.moderate,
+.readiness-badge-card.poor {
+  /* Amber theme */
+}
+
+.readiness-badge-card.critical {
+  /* Red theme */
+}
+
+.readiness-badge-card.unknown {
+  opacity: 0.7;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .factor-fill::after {
+    animation: none;
+  }
+  .badge-action-hint {
+    animation: none;
+  }
+}
+
+/* High contrast */
+@media (prefers-contrast: more) {
+  .readiness-badge-card {
+    border-width: 2px;
+  }
+  .badge-status {
+    border-width: 3px;
+  }
+  .badge-score-circle {
+    border-width: 5px;
+  }
+  .factor-track {
+    border: 1px solid currentColor;
+  }
+}
+
+/* Print */
+@media print {
+  .readiness-badge-card {
+    break-inside: avoid;
+    box-shadow: none;
+    border: 1px solid #ccc;
+  }
+  .factor-fill::after {
+    display: none;
+  }
+  .badge-action-hint {
+    display: none;
+  }
+}

@@ -1,0 +1,84 @@
+/* ==========================================================================
+   Responsive Grid
+   ========================================================================== */
+
+.responsive-grid {
+  display: grid;
+  width: 100%;
+}
+
+.responsive-grid[data-breakpoint="mobile"] {
+  grid-template-columns: 1fr;
+}
+
+.responsive-grid[data-breakpoint="tablet"] {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.responsive-grid[data-breakpoint="desktop"] {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.responsive-grid[data-breakpoint="wide"] {
+  grid-template-columns: repeat(5, 1fr);
+}
+
+/* Child elements with span */
+.responsive-grid > * {
+  min-width: 0; /* Prevents grid overflow */
+}
+
+/* Utility classes for common spans */
+.responsive-grid > .span-1 { grid-column: span 1; }
+.responsive-grid > .span-2 { grid-column: span 2; }
+.responsive-grid > .span-3 { grid-column: span 3; }
+.responsive-grid > .span-4 { grid-column: span 4; }
+.responsive-grid > .span-full { grid-column: 1 / -1; }
+
+/* Breakpoint-specific spans */
+@media (max-width: 639px) {
+  .responsive-grid > .mobile-span-full { grid-column: 1 / -1; }
+  .responsive-grid > .mobile-span-half { grid-column: span 1; }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .responsive-grid > .tablet-span-full { grid-column: 1 / -1; }
+  .responsive-grid > .tablet-span-half { grid-column: span 1; }
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .responsive-grid > .desktop-span-2 { grid-column: span 2; }
+  .responsive-grid > .desktop-span-3 { grid-column: span 3; }
+  .responsive-grid > .desktop-span-4 { grid-column: span 4; }
+}
+
+@media (min-width: 1440px) {
+  .responsive-grid > .wide-span-2 { grid-column: span 2; }
+  .responsive-grid > .wide-span-3 { grid-column: span 3; }
+  .responsive-grid > .wide-span-4 { grid-column: span 4; }
+  .responsive-grid > .wide-span-5 { grid-column: span 5; }
+}
+
+/* Min-width enforcement */
+.responsive-grid > [style*="min-width"] {
+  /* Min-width is handled via inline style from component props */
+}
+
+/* Gap utilities */
+.responsive-grid.gap-sm { gap: var(--space-2); }
+.responsive-grid.gap-md { gap: var(--space-4); }
+.responsive-grid.gap-lg { gap: var(--space-6); }
+
+/* Container queries would be ideal here but not widely supported yet */
+/* Using media queries as fallback */
+
+/* Print styles */
+@media print {
+  .responsive-grid {
+    display: block;
+  }
+  .responsive-grid > * {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+}

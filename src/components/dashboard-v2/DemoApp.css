@@ -1,0 +1,82 @@
+/* ==========================================================================
+   Demo App Styles
+   ========================================================================== */
+
+.demo-app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  font-family: var(--font-sans);
+  background: var(--color-bg-canvas);
+}
+
+.demo-controls {
+  flex-shrink: 0;
+}
+
+.widget-showcase {
+  flex: 1;
+  overflow-y: auto;
+  padding: var(--space-4);
+}
+
+.widget-showcase h2 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-size-xl);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+}
+
+/* Demo controls responsive */
+@media (max-width: 768px) {
+  .demo-controls > div {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: var(--space-3);
+  }
+  
+  .demo-controls label {
+    justify-content: center;
+  }
+  
+  .widget-showcase {
+    padding: var(--space-3);
+  }
+}
+
+/* Showcase responsive grid */
+@media (max-width: 639px) {
+  .widget-showcase .responsive-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (min-width: 640px) and (max-width: 1023px) {
+  .widget-showcase .responsive-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .widget-showcase .responsive-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (min-width: 1440px) {
+  .widget-showcase .responsive-grid {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
+
+/* Print styles */
+@media print {
+  .demo-controls {
+    display: none;
+  }
+  
+  .widget-showcase {
+    overflow: visible;
+    height: auto;
+  }
+}

@@ -16,6 +16,10 @@ repos/
 .superpowers/
 docs/test-results/
 
+# Geliştirme ortamları (GitHub'a push edilmez)
+Dev/
+Demo/
+
 # Paylaşılabilir HTML dosyası (Download ZIP ile dağıtılacak - 1 MB)
 # Bu dosya Code → Download ZIP ile kullanıcılara sunulacak
 # Klasör: Antrenman-Paneli-Son-Surumler/ içinde yeni build sonrası eklenir
