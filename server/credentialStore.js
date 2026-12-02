@@ -125,6 +125,17 @@ export function createCredentialStore({
     clear,
     reload,
     info: async () => toPublic(await get()),
+    // Re-encrypt stored credentials with a new encryption key.
+    // Call this after rotating the encryption key.
+    async reEncrypt() {
+      const current = await get()
+      if (!current || current.source !== 'file') {
+        return { reencrypted: false, reason: 'no_file_credentials' }
+      }
+      // Save with the new encryption (encrypt function will use the new key)
+      await save({ apiKey: current.apiKey, athleteId: current.athleteId })
+      return { reencrypted: true, athleteId: current.athleteId }
+    },
   }
 }
 

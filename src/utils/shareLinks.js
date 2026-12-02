@@ -24,6 +24,10 @@ const getTokenSecret = () => {
   if (typeof window !== 'undefined' && localStorage.getItem('share_token_secret')) {
     return localStorage.getItem('share_token_secret')
   }
+  const isProduction = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production'
+  if (isProduction) {
+    throw new Error('SHARE_TOKEN_SECRET ortam değişkeni production ortamında zorunludur. Lütfen .env dosyasında veya sistem ortam değişkenlerinde tanımlayın.')
+  }
   return 'dev-secret-change-in-production'
 }
 

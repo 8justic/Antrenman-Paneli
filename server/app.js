@@ -3,6 +3,7 @@ import cors from 'cors'
 import axios from 'axios'
 import path from 'node:path'
 import jwt from 'jwt-simple'
+import helmet from 'helmet'
 import { isAllowedHost, isLocalOrigin, createRateLimiter, requireCsrfHeader, isValidApiKey } from './apiSecurity.js'
 import { buildActivityAnalysis } from '../src/utils/activityAnalysis.js'
 import { generateShareToken, verifyShareToken, checkRouteAllowed } from '../src/utils/shareLinks.js'
@@ -21,6 +22,121 @@ const DEFAULT_ORIGINS = [
 ]
 
 const ATHLETE_ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
+
+// Audit logging for security events
+const AUDIT_EVENTS = {
+  AUTH_FAILURE: 'auth_failure',
+  RATE_LIMIT_EXCEEDED: 'rate_limit_exceeded',
+  HOST_REJECTED: 'host_rejected',
+  CSRF_FAILURE: 'csrf_failure',
+  SETTINGS_LOCKOUT: 'settings_lockout',
+  SETTINGS_FAILURE: 'settings_failure',
+  TAMPER_DETECTED: 'tamper_detected',
+  INVALID_ACTIVITY_ID: 'invalid_activity_id',
+  MALFORMED_JSON: 'malformed_json',
+  OVERSIZED_REQUEST: 'oversized_request',
+}
+
+function createAuditLogger(logger = console) {
+  return {
+    log(event, details = {}) {
+      const entry = {
+        timestamp: new Date().toISOString(),
+        event,
+        ...details,
+      }
+      logger.warn?.(`[AUDIT] ${JSON.stringify(entry)}`)
+    },
+    authFailure(ip, reason, endpoint) {
+      this.log(AUDIT_EVENTS.AUTH_FAILURE, { ip, reason, endpoint })
+    },
+    rateLimitExceeded(ip, endpoint, retryAfter) {
+      this.log(AUDIT_EVENTS.RATE_LIMIT_EXCEEDED, { ip, endpoint, retryAfter })
+    },
+    hostRejected(ip, host, endpoint) {
+      this.log(AUDIT_EVENTS.HOST_REJECTED, { ip, host, endpoint })
+    },
+    csrfFailure(ip, method, endpoint) {
+      this.log(AUDIT_EVENTS.CSRF_FAILURE, { ip, method, endpoint })
+    },
+    settingsLockout(ip, attempts) {
+      this.log(AUDIT_EVENTS.SETTINGS_LOCKOUT, { ip, attempts })
+    },
+    settingsFailure(ip, reason) {
+      this.log(AUDIT_EVENTS.SETTINGS_FAILURE, { ip, reason })
+    },
+    tamperDetected(ip, endpoint) {
+      this.log(AUDIT_EVENTS.TAMPER_DETECTED, { ip, endpoint })
+    },
+    invalidActivityId(ip, activityId, endpoint) {
+      this.log(AUDIT_EVENTS.INVALID_ACTIVITY_ID, { ip, activityId, endpoint })
+    },
+    malformedJson(ip, endpoint) {
+      this.log(AUDIT_EVENTS.MALFORMED_JSON, { ip, endpoint })
+    },
+    oversizedRequest(ip, endpoint, size) {
+      this.log(AUDIT_EVENTS.OVERSIZED_REQUEST, { ip, endpoint, size })
+    },
+  }
+}
+
+// Account lockout / progressive delay for /api/settings
+const SETTINGS_ATTEMPTS = new Map()
+// Config: max 5 failed attempts before lockout, 15 min lockout, progressive delay
+const SETTINGS_MAX_ATTEMPTS = 5
+const SETTINGS_LOCKOUT_MS = 15 * 60 * 1000 // 15 minutes
+const SETTINGS_BASE_DELAY_MS = 1000 // 1 second base delay
+
+function getClientIp(request) {
+  return request.ip || request.socket?.remoteAddress || 'unknown'
+}
+
+function checkSettingsLockout(ip) {
+  const now = Date.now()
+  const record = SETTINGS_ATTEMPTS.get(ip)
+  if (!record) return { allowed: true, delay: 0 }
+
+  // Clean up expired lockout
+  if (record.lockedUntil && record.lockedUntil > now) {
+    const retryAfter = Math.ceil((record.lockedUntil - now) / 1000)
+    return { allowed: false, delay: 0, retryAfter, locked: true }
+  }
+
+  // Progressive delay based on failed attempts
+  if (record.count > 0) {
+    const delay = SETTINGS_BASE_DELAY_MS * Math.pow(2, record.count - 1) // 1s, 2s, 4s, 8s, 16s
+    return { allowed: true, delay }
+  }
+
+  return { allowed: true, delay: 0 }
+}
+
+function recordSettingsFailure(ip, audit) {
+  const now = Date.now()
+  const record = SETTINGS_ATTEMPTS.get(ip) || { count: 0, lockedUntil: 0 }
+  record.count += 1
+  if (record.count >= SETTINGS_MAX_ATTEMPTS) {
+    record.lockedUntil = now + SETTINGS_LOCKOUT_MS
+    audit?.settingsLockout(ip, record.count)
+  } else {
+    audit?.settingsFailure(ip, `failed_attempt_${record.count}`)
+  }
+  SETTINGS_ATTEMPTS.set(ip, record)
+}
+
+function recordSettingsSuccess(ip) {
+  SETTINGS_ATTEMPTS.delete(ip)
+}
+
+// Periodic cleanup of expired entries
+setInterval(() => {
+  const now = Date.now()
+  for (const [ip, record] of SETTINGS_ATTEMPTS.entries()) {
+    if (record.lockedUntil && record.lockedUntil < now && record.count === 0) {
+      SETTINGS_ATTEMPTS.delete(ip)
+    }
+  }
+}, 5 * 60 * 1000).unref() // Run every 5 minutes
 
 export function createIntervalsClient(apiKey, intervalsApiBaseUrl) {
   return axios.create({
@@ -67,14 +183,44 @@ export function createDashboardApp({
     throw new TypeError('Kimlik deposu gerekir.')
   }
 
+  const audit = createAuditLogger(logger)
+
   const app = express()
   app.disable('x-powered-by')
 
-  // Security headers for all responses
-  app.use((request, response, next) => {
-    response.set('X-Content-Type-Options', 'nosniff')
-    response.set('Referrer-Policy', 'no-referrer')
-    response.set('X-Frame-Options', 'DENY')
+  // Security headers via Helmet
+  app.use(helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"], // Vite HMR requires unsafe-inline in dev
+        styleSrc: ["'self'", "'unsafe-inline'"],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        fontSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'", 'https://intervals.icu', 'https://api.open-meteo.com', 'https://news.google.com', 'https://www.strava.com'],
+        frameAncestors: ["'none'"],
+        formAction: ["'self'"],
+        baseUri: ["'self'"],
+        objectSrc: ["'none'"],
+      },
+    },
+    crossOriginEmbedderPolicy: false, // Required for some APIs
+    crossOriginOpenerPolicy: { policy: 'same-origin' },
+    crossOriginResourcePolicy: { policy: 'same-origin' },
+    dnsPrefetchControl: { allow: false },
+    frameguard: { action: 'deny' },
+    hidePoweredBy: true,
+    hsts: { maxAge: 31536000, includeSubDomains: true, preload: true }, // 1 year
+    ieNoOpen: true,
+    noSniff: true,
+    originAgentCluster: true,
+    permittedCrossDomainPolicies: { permittedPolicies: 'none' },
+    referrerPolicy: { policy: 'no-referrer' },
+    xssFilter: true,
+  }))
+
+  // Cache-Control: no-store for API responses (helmet doesn't set this by default)
+  app.use('/api', (request, response, next) => {
     response.set('Cache-Control', 'no-store')
     next()
   })
@@ -85,18 +231,22 @@ export function createDashboardApp({
     app.use(express.static(staticDir, { index: false }))
   }
 
+  // Host header validation with audit logging
   app.use((request, response, next) => {
     if (!isAllowedHost(request.get('Host'), allowedHostPort)) {
+      audit.hostRejected(getClientIp(request), request.get('Host'), request.path)
       return response.status(403).json({ error: 'Bu Host başlığına izin verilmiyor.' })
     }
     next()
   })
 
+  // CORS origin validation with audit logging
   app.use((request, response, next) => {
     const origin = request.get('Origin')
     const effectiveOrigins = allowedOrigins.length > 0 ? allowedOrigins : DEFAULT_ORIGINS
     const desktopLocalOrigin = Boolean(authToken) && isLocalOrigin(origin)
     if (origin && !effectiveOrigins.includes(origin) && !desktopLocalOrigin) {
+      audit.authFailure(getClientIp(request), 'origin_rejected', request.path)
       return response.status(403).json({ error: 'Bu kaynaktan API erişimine izin verilmiyor.' })
     }
     next()
@@ -105,17 +255,37 @@ export function createDashboardApp({
   app.use(cors({ origin: allowedOrigins.length > 0 ? allowedOrigins : DEFAULT_ORIGINS }))
   app.use(express.json({ limit: '32kb' }))
 
+  // Auth token validation with audit logging
   if (authToken) {
     app.use('/api', (request, response, next) => {
       const headerToken = String(request.get('x-app-token') || '')
       const bearerToken = String(request.get('authorization') || '').replace(/^Bearer\s+/i, '')
       if (headerToken === authToken || bearerToken === authToken) return next()
+      audit.authFailure(getClientIp(request), 'invalid_token', request.path)
       response.status(401).json({ error: 'Bu istek için uygulama oturumu doğrulanamadı.' })
     })
   }
 
-  app.use(requireCsrfHeader)
-  app.use(createRateLimiter({ windowMs: rateLimitWindowMs, max: rateLimitMax }))
+  // CSRF protection with audit logging
+  app.use((request, response, next) => {
+    const result = requireCsrfHeader(request, response, () => {})
+    if (result === undefined) return next() // Success - no error returned
+    // If we reach here, requireCsrfHeader sent a response
+    audit.csrfFailure(getClientIp(request), request.method, request.path)
+  })
+
+  // Rate limiting with audit logging
+  const rateLimiter = createRateLimiter({ windowMs: rateLimitWindowMs, max: rateLimitMax })
+  app.use((request, response, next) => {
+    const originalJson = response.json.bind(response)
+    response.json = (data) => {
+      if (response.statusCode === 429) {
+        audit.rateLimitExceeded(getClientIp(request), request.path, response.get('Retry-After'))
+      }
+      return originalJson(data)
+    }
+    rateLimiter(request, response, next)
+  })
 
   app.get('/api/health', async (_request, response) => {
     const info = await credentialStore.info()
@@ -167,23 +337,40 @@ export function createDashboardApp({
   })
 
   app.post('/api/settings', async (request, response) => {
+    // Account lockout / progressive delay for credential submission
+    const clientIp = getClientIp(request)
+    const lockout = checkSettingsLockout(clientIp)
+    if (!lockout.allowed) {
+      audit.settingsLockout(clientIp, SETTINGS_MAX_ATTEMPTS)
+      response.set('Retry-After', String(lockout.retryAfter))
+      return response.status(429).json({
+        error: 'Çok fazla başarısız deneme. Lütfen 15 dakika sonra tekrar deneyin.',
+      })
+    }
+    if (lockout.delay > 0) {
+      await new Promise(resolve => setTimeout(resolve, lockout.delay))
+    }
+
     const body = request.body && typeof request.body === 'object' ? request.body : {}
     const existing = await credentialStore.get()
     const apiKey = String(body.apiKey || '').trim() || existing?.apiKey || ''
     const athleteId = String(body.athleteId || '').trim() || existing?.athleteId || ''
 
     if (!isValidApiKey(apiKey)) {
+      recordSettingsFailure(clientIp, audit)
       return response.status(400).json({
         error: 'Intervals.icu API anahtarı geçersiz. 8-256 karakterlik boşluksuz bir anahtar girin.',
       })
     }
     if (!ATHLETE_ID_PATTERN.test(athleteId)) {
+      recordSettingsFailure(clientIp, audit)
       return response.status(400).json({ error: 'Sporcu ID geçersiz. Örnek biçim: i598900.' })
     }
 
     try {
       const verification = await verifyCredentials({ apiKey, athleteId, intervalsApiBaseUrl })
       const saved = await credentialStore.save({ apiKey, athleteId })
+      recordSettingsSuccess(clientIp)
       response.json({
         ...saved,
         athleteName: verification?.athleteName || '',
@@ -191,6 +378,7 @@ export function createDashboardApp({
     } catch (error) {
       const upstreamStatus = Number(error.response?.status || error.status)
       if (upstreamStatus === 401 || upstreamStatus === 403) {
+        recordSettingsFailure(clientIp, audit)
         return response.status(400).json({
           error: 'API anahtarı geçersiz veya bu sporcuya erişim izni yok.',
         })
@@ -210,6 +398,42 @@ export function createDashboardApp({
   app.delete('/api/settings', async (_request, response) => {
     await credentialStore.clear()
     response.json(await credentialStore.info())
+  })
+
+  // Key rotation endpoint - requires auth token (desktop only)
+  app.post('/api/settings/rotate-key', async (request, response) => {
+    if (!authToken) {
+      return response.status(403).json({ error: 'Bu işlem sadece masaüstü uygulamasında kullanılabilir.' })
+    }
+    const headerToken = String(request.get('x-app-token') || '')
+    const bearerToken = String(request.get('authorization') || '').replace(/^Bearer\s+/i, '')
+    if (headerToken !== authToken && bearerToken !== authToken) {
+      audit.authFailure(getClientIp(request), 'invalid_token', request.path)
+      return response.status(401).json({ error: 'Bu istek için uygulama oturumu doğrulanamadı.' })
+    }
+
+    try {
+      // Rotate the encryption key
+      const encryption = credentialStore._encryption // Access the encryption instance
+      if (!encryption || typeof encryption.rotateKey !== 'function') {
+        return response.status(500).json({ error: 'Anahtar rotasyonu desteklenmiyor.' })
+      }
+      await encryption.rotateKey()
+
+      // Re-encrypt stored credentials with the new key
+      const result = await credentialStore.reEncrypt()
+
+      audit.log(AUDIT_EVENTS.AUTH_FAILURE, { ip: getClientIp(request), reason: 'key_rotated', endpoint: request.path })
+      response.json({
+        success: true,
+        reencrypted: result.reencrypted,
+        athleteId: result.athleteId,
+        message: 'Şifreleme anahtarı başarıyla değiştirildi ve kimlik bilgileri yeniden şifrelendi.',
+      })
+    } catch (error) {
+      logger.error?.('Anahtar rotasyonu başarısız:', error.message)
+      response.status(500).json({ error: 'Anahtar rotasyonu sırasında hata oluştu.' })
+    }
   })
 
   app.get('/api/dashboard', async (_request, response) => {
@@ -297,12 +521,14 @@ export function createDashboardApp({
 
     const verification = verifyShareToken(token)
     if (!verification.valid) {
+      audit.authFailure(getClientIp(request), `share_token_${verification.error || 'invalid'}`, request.path)
       return response.status(401).json({ error: verification.error || 'Geçersiz paylaşım bağlantısı.' })
     }
 
     const { payload } = verification
 
     if (!checkRouteAllowed(payload, requestedPath)) {
+      audit.authFailure(getClientIp(request), 'share_token_route_denied', request.path)
       return response.status(403).json({ error: 'Bu bağlantıyla bu kaynağa erişim izniniz yok.' })
     }
 
@@ -415,6 +641,7 @@ export function createDashboardApp({
 
     const { activityId } = request.params
     if (!/^i\d+$/.test(activityId)) {
+      audit.invalidActivityId(getClientIp(request), activityId, request.path)
       return response.status(400).json({ error: 'Etkinlik kimliği geçersiz.' })
     }
 
@@ -464,6 +691,7 @@ export function createDashboardApp({
 
     const { activityId } = request.params
     if (!/^i\d+$/.test(activityId)) {
+      audit.invalidActivityId(getClientIp(request), activityId, request.path)
       return response.status(400).json({ error: 'Etkinlik kimliği geçersiz.' })
     }
 

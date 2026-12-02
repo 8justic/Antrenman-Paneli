@@ -9,6 +9,13 @@ import { startDashboardServer } from './start.js'
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
+// Validate SHARE_TOKEN_SECRET in production
+if (process.env.NODE_ENV === 'production' && !process.env.SHARE_TOKEN_SECRET) {
+  console.error('HATA: SHARE_TOKEN_SECRET ortam değişkeni production ortamında zorunludur.')
+  console.error('Lütfen .env dosyasında veya sistem ortam değişkenlerinde tanımlayın.')
+  process.exit(1)
+}
+
 const port = Number(process.env.PORT || 8787)
 const intervalsApiBaseUrl = String(process.env.INTERVALS_API_BASE_URL || 'https://intervals.icu/api/v1')
   .replace(/\/+$/, '')
@@ -36,6 +43,8 @@ const credentialStore = createCredentialStore({
   encrypt: credentialEncryption.encrypt,
   decrypt: credentialEncryption.decrypt,
 })
+// Attach encryption instance to store for key rotation endpoint
+credentialStore._encryption = credentialEncryption
 
 const app = createDashboardApp({
   credentialStore,

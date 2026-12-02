@@ -108,5 +108,19 @@ export function createCredentialEncryption({ keyFilePath, env = process.env, log
     encrypt,
     decrypt,
     getKeySource: async () => (await getKey()).source,
+    // Key rotation: generates a new key, writes it to the key file, and resets the cached key.
+    // The caller is responsible for re-encrypting existing data with the new key.
+    async rotateKey() {
+      await fs.mkdir(path.dirname(keyFilePath), { recursive: true })
+      const newKey = crypto.randomBytes(KEY_BYTES)
+      await fs.writeFile(keyFilePath, newKey.toString('base64'), {
+        encoding: 'utf8',
+        mode: 0o600,
+      })
+      // Reset the cached key promise so the new key is loaded on next use
+      keyPromise = null
+      logger?.info?.('Sifreleme anahtari basariyla degistirildi (rotated).')
+      return { key: newKey, source: 'file' }
+    },
   }
 }
