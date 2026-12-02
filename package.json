@@ -33,7 +33,7 @@
     "start": "concurrently \"node server/index.js\" \"vite --host 127.0.0.1\""
   },
   "dependencies": {
-    "@react-pdf/renderer": "^4.9.0",
+    "@react-pdf/renderer": "^4.9.2",
     "axios": "^1.6.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.5",
