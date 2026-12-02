@@ -1,11 +1,47 @@
 version: 2
 updates:
-  - package-ecosystem: npm
-    directory: /
+  - package-ecosystem: "npm"
+    directory: "/"
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-  - package-ecosystem: github-actions
-    directory: /
-    schedule:
-      interval: weekly
+      interval: "weekly"
+      day: "monday"
+      time: "04:00"
+      timezone: "Europe/Istanbul"
+    open-pull-requests-limit: 10
+    reviewers:
+      - "8justic"
+    labels:
+      - "dependencies"
+      - "automated"
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+    groups:
+      security-updates:
+        patterns:
+          - "*"
+        update-types:
+          - "security-update"
+      vite-ecosystem:
+        patterns:
+          - "vite*"
+          - "@vitejs/*"
+          - "vite-plugin-*"
+        update-types:
+          - "minor"
+          - "patch"
+      electron-build:
+        patterns:
+          - "electron*"
+          - "@electron/*"
+          - "electron-builder*"
+        update-types:
+          - "minor"
+          - "patch"
+      testing:
+        patterns:
+          - "*test*"
+          - "@types/*"
+        update-types:
+          - "minor"
+          - "patch"

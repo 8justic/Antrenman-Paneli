@@ -101,7 +101,9 @@ function resolveStaticDir() {
 }
 
 async function startDesktop() {
+  console.log('[main] startDesktop: creating credential store...')
   credentialStore = await createStore()
+  console.log('[main] startDesktop: credential store created, starting dashboard server...')
 
   const started = await startDashboardServer({
     credentialStore,
@@ -181,9 +183,11 @@ if (!isSmokeTest && !app.requestSingleInstanceLock()) {
   })
 
   app.whenReady().then(async () => {
+    console.log('[main] App ready, starting desktop...')
     app.setAppUserModelId('com.intervals.fitnessdashboard')
     try {
       await startDesktop()
+      console.log('[main] startDesktop completed')
     } catch (error) {
       console.error('Masaüstü uygulaması başlatılamadı:', error)
       if (!isSmokeTest) {

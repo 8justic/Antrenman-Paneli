@@ -95,4 +95,11 @@ export default defineConfig({
   optimizeDeps: {
     include: ['prop-types'],
   },
+  // Workaround for Windows esbuild temp file access denied issue
+  // https://github.com/vitejs/vite/issues/11204
+  // https://github.com/evanw/esbuild/issues/2046
+  esbuild: {
+    // Don't clean temp files on Windows - OneDrive/antivirus can lock them
+    drop: process.platform === 'win32' ? [] : ['console', 'debugger'],
+  },
 });
