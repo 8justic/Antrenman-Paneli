@@ -19,7 +19,7 @@
     "build:shareable": "node scripts/build-shareable.mjs",
     "build:guide-pdf": "node scripts/build-guide-pdf.mjs",
     "build:agent-reach-guide": "node scripts/build-agent-reach-guide.mjs",
-    "release:build": "vite build && electron-builder --win && node scripts/build-shareable.mjs && node scripts/build-guide-pdf.mjs && node scripts/prepare-release.mjs",
+    "release:build": "vite build && electron-builder --win --publish never && node scripts/build-shareable.mjs && node scripts/build-guide-pdf.mjs && node scripts/prepare-release.mjs",
     "release:prepare": "node scripts/prepare-release.mjs",
     "test:analysis": "node --test tests/trainingAnalysis.test.js tests/dashboardData.test.js tests/activityAnalysis.test.js tests/offlineSnapshot.test.js tests/shareableApi.test.js tests/activityAnalysisPowerRemoved.test.js tests/weeklySummary.test.js tests/weeklySummaryDialog.test.js tests/trainingDistribution.test.js tests/racePrediction.test.js tests/raceClassification.test.js tests/newsFeed.test.js",
     "test:security": "node --test tests/serverSecurity.test.js tests/credentialStore.test.js",
