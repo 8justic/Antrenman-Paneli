@@ -1,0 +1,194 @@
+.fitness-tooltip-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
+/* ==========================================================================
+   ConnectionScreen - Provider Selection & Strava Connect
+   ========================================================================== */
+
+.setup-provider-tabs {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.provider-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-size: 0.875rem;
+}
+
+.provider-tab:hover:not(:disabled) {
+  background: var(--surface-1);
+  border-color: var(--color-primary);
+}
+
+.provider-tab.disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.provider-tab.active {
+  background: var(--color-primary-light);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+
+.setup-section {
+  display: none;
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.setup-section.active {
+  display: block;
+}
+
+.setup-section-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.setup-section-header .eyebrow {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+  margin-right: 0.5rem;
+}
+
+.setup-section-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+/* ==========================================================================
+   StravaConnect Component
+   ========================================================================== */
+
+.strava-connect {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.strava-connect .strava-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.strava-logo {
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  background: #FC4C02;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.strava-info {
+  flex: 1;
+}
+
+.strava-info h3 {
+  margin: 0 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.strava-info p {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+}
+
+.strava-connect .strava-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.strava-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: 0 0 0 3px rgba(249, 115, 22, 0.2);
+}
+
+.strava-status-dot.connected {
+  background: #27ae60;
+  box-shadow: 0 0 0 3px rgba(39, 174, 96, 0.2);
+}
+
+.strava-error {
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  background: rgba(192, 57, 43, 0.1);
+  border: 1px solid rgba(192, 57, 43, 0.3);
+  border-radius: 6px;
+  color: #c0392b;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+/* Responsiveness for ConnectionScreen */
+@media (max-width: 640px) {
+  .setup-provider-tabs {
+    flex-direction: column;
+  }
+
+  .provider-tab {
+    flex-direction: row;
+    align-items: center;
+    padding: 0.75rem;
+  }
+
+  .setup-provider-tabs .provider-tab span {
+    flex-shrink: 0;
+    margin-bottom: 0;
+    margin-right: 0.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .strava-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    text-align: left;
+  }
+
+  .strava-info h3 {
+    font-size: 1rem;
+  }
+}

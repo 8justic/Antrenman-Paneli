@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fitness Dashboard — UI UX Pro Max Tasarım Önizlemesi</title>
+  <style>
+    /* ===== Design Tokens (UI UX Pro Max output) ===== */
+    @import url('https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;500;600;700&family=Barlow:wght@300;400;500;600;700&display=swap');
+
+    :root {
+      --color-primary: #F97316;
+      --color-on-primary: #0F172A;
+      --color-secondary: #FB923C;
+      --color-accent: #22C55E;
+      --color-background: #F8FAFC;
+      --color-card: #FFFFFF;
+      --color-muted: #64748B;
+      --color-border: #E2E8F0;
+      --color-destructive: #EF4444;
+      --color-ring: #F97316;
+      --font-heading: "Barlow Condensed", sans-serif;
+      --font-body: "Barlow", sans-serif;
+      --space-xs: 4px;
+      --space-sm: 8px;
+      --space-md: 16px;
+      --space-lg: 24px;
+      --space-xl: 32px;
+      --space-2xl: 48px;
+
+      --surface-0: #F8FAFC;
+      --surface-1: #F1F5F9;
+      --surface-2: #FFFFFF;
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-muted: #94A3B8;
+      --border: #E2E8F0;
+      --border-strong: #CBD5E1;
+      --accent: #F97316;
+      --focus-ring: 0 0 0 3px rgba(249, 115, 22, 0.2);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface-0: #0F172A;
+        --surface-1: #1E293B;
+        --surface-2: #334155;
+        --text-primary: #F8FAFC;
+        --text-secondary: #CBD5E1;
+        --text-muted: #94A3B8;
+        --border: #334155;
+        --border-strong: #475569;
+        --focus-ring: 0 0 0 3px rgba(249, 115, 22, 0.3);
+      }
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: var(--font-body);
+      background: var(--surface-0);
+      color: var(--text-primary);
+      line-height: 1.6;
+      padding: var(--space-lg);
+    }
+
+    h1, h2, h3 { font-family: var(--font-heading); }
+
+    .container { max-width: 900px; margin: 0 auto; }
+
+    .hero {
+      background: var(--surface-1);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: var(--space-2xl);
+      margin-bottom: var(--space-xl);
+      text-align: center;
+    }
+
+    .hero h1 { font-size: clamp(2rem, 5vw, 3.5rem); margin-bottom: var(--space-md); color: var(--text-primary); }
+    .hero p { color: var(--text-secondary); font-size: 1.125rem; max-width: 600px; margin: 0 auto; }
+
+    .palette { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: var(--space-md); margin-bottom: var(--space-xl); }
+
+    .swatch {
+      height: 80px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      margin-bottom: var(--space-sm);
+    }
+
+    .color-item { text-align: center; }
+    .color-item .name { font-size: 0.875rem; color: var(--text-secondary); margin-bottom: var(--space-xs); }
+    .color-item .value { font-family: ui-monospace, monospace; font-size: 0.75rem; color: var(--text-muted); word-break: break-all; }
+
+    .components { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: var(--space-lg); margin-bottom: var(--space-xl); }
+
+    .card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: var(--space-lg);
+    }
+
+    .card h3 { font-family: var(--font-heading); font-size: 1.25rem; margin-bottom: var(--space-md); color: var(--text-primary); }
+    .card p { color: var(--text-secondary); font-size: 0.9rem; margin-bottom: var(--space-md); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-xs);
+      padding: 0.75rem 1.25rem;
+      border-radius: 999px;
+      border: none;
+      font-family: var(--font-body);
+      font-weight: 700;
+      font-size: 0.875rem;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .btn-primary { background: var(--color-primary); color: var(--color-on-primary); }
+    .btn-primary:hover { background: #EA580C; transform: translateY(-1px); box-shadow: var(--focus-ring); }
+    .btn-accent { background: var(--color-accent); color: var(--color-on-accent); margin-left: var(--space-sm); }
+    .btn-accent:hover { background: #16A34A; transform: translateY(-1px); box-shadow: var(--focus-ring); }
+    .btn-ghost { background: transparent; color: var(--text-primary); border: 1px solid var(--border); }
+    .btn-ghost:hover { background: var(--surface-1); }
+
+    .input-group { display: flex; flex-direction: column; gap: var(--space-xs); margin-bottom: var(--space-md); }
+    .input-group label { font-size: 0.875rem; font-weight: 600; color: var(--text-primary); }
+    .input-group input {
+      padding: 0.625rem 0.875rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--surface-0);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+    }
+    .input-group input:focus { outline: none; border-color: var(--color-primary); box-shadow: var(--focus-ring); }
+
+    .typography { margin-bottom: var(--space-xl); }
+    .typography h1 { font-size: 2.5rem; }
+    .typography h2 { font-size: 2rem; }
+    .typography h3 { font-size: 1.5rem; }
+    .typography p { color: var(--text-secondary); }
+
+    .spacing { display: flex; gap: var(--space-md); align-items: center; margin-bottom: var(--space-xl); }
+    .spacer { width: 24px; height: 24px; background: var(--color-primary); border-radius: 6px; }
+
+    .footer { margin-top: var(--space-3xl); padding-top: var(--space-lg); border-top: 1px solid var(--border); color: var(--text-muted); font-size: 0.875rem; text-align: center; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="hero">
+      <h1>Antrenman Paneli</h1>
+      <p>UI UX Pro Max design system ile yeniden temaslanan fitness ve wellness kontrol tablosu.</p>
+    </div>
+
+    <section class="typography">
+      <h1>Heading 1 — Barlow Condensed</h1>
+      <h2>Heading 2 — Barlow Condensed</h2>
+      <h3>Heading 3 — Barlow Condensed</h3>
+      <p>Body metin — Barlow, normal ağırlık, okunabilirliği odaklı.</p>
+    </section>
+
+    <section>
+      <h3 style="font-family: var(--font-heading); margin-bottom: var(--space-md);">Renk Paleti</h3>
+      <div class="palette">
+        <div class="color-item"><div class="swatch" style="background: var(--color-primary);"></div><div class="name">Primary</div><div class="value">#F97316</div></div>
+        <div class="color-item"><div class="swatch" style="background: var(--color-secondary);"></div><div class="name">Secondary</div><div class="value">#FB923C</div></div>
+        <div class="color-item"><div class="swatch" style="background: var(--color-accent);"></div><div class="name">Accent / CTA</div><div class="value">#22C55E</div></div>
+        <div class="color-item"><div class="swatch" style="background: var(--surface-0);"></div><div class="name">Surface 0 (Bg)</div><div class="value">#F8FAFC</div></div>
+        <div class="color-item"><div class="swatch" style="background: var(--surface-1);"></div><div class="name">Surface 1</div><div class="value">#F1F5F9</div></div>
+        <div class="color-item"><div class="swatch" style="background: var(--surface-2);"></div><div class="name">Surface 2 (Card)</div><div class="value">#FFFFFF</div></div>
+        <div class="color-item"><div class="swatch" style="background: var(--color-border);"></div><div class="name">Border</div><div class="value">#E2E8F0</div></div>
+        <div class="color-item"><div class="swatch" style="background: var(--color-destructive);"></div><div class="name">Destructive</div><div class="value">#EF4444</div></div>
+      </div>
+    </section>
+
+    <section class="components">
+      <div class="card">
+        <h3>Birincil Buton</h3>
+        <p>API anahtarını kaydet ve paneli etkinleştir.</p>
+        <button class="btn btn-primary">Bağlan &amp; Veri Yükle</button>
+      </div>
+      <div class="card">
+        <h3>Vurgu Buton (Accent)</h3>
+        <p>Yeşil vurgu ile başarılı işlemi göster.</p>
+        <button class="btn btn-accent">Başarılı</button>
+      </div>
+      <div class="card">
+        <h3>Gözde Buton (Ghost)</h3>
+        <p>İkincil eylem için düşük görsel yüzey.</p>
+        <button class="btn btn-ghost">İptal</button>
+      </div>
+    </section>
+
+    <section>
+      <h3 style="font-family: var(--font-heading); margin-bottom: var(--space-md);">Giriş Alanı</h3>
+      <div class="input-group">
+        <label>Intervals.icu API Anahtarı</label>
+        <input type="text" placeholder="API anahtarınızı giriniz">
+      </div>
+      <div class="input-group">
+        <label>Sporcu ID</label>
+        <input type="text" placeholder="Örn: i598900">
+      </div>
+      <button class="btn btn-primary">Doğrula ve Kaydet</button>
+    </section>
+
+    <section>
+      <h3 style="font-family: var(--font-heading); margin-bottom: var(--space-md);">Aralık Boşlukları (Spacing Scale)</h3>
+      <div class="spacing">
+        <div class="spacer" style="width: var(--space-xs); height: var(--space-xs);"></div><span>--space-xs: 4px</span>
+        <div class="spacer" style="width: var(--space-sm); height: var(--space-sm);"></div><span>--space-sm: 8px</span>
+        <div class="spacer" style="width: var(--space-md); height: var(--space-md);"></div><span>--space-md: 16px</span>
+        <div class="spacer" style="width: var(--space-lg); height: var(--space-lg);"></div><span>--space-lg: 24px</span>
+        <div class="spacer" style="width: var(--space-xl); height: var(--space-xl);"></div><span>--space-xl: 32px</span>
+        <div class="spacer" style="width: var(--space-2xl); height: var(--space-2xl);"></div><span>--space-2xl: 48px</span>
+      </div>
+    </section>
+
+    <div class="footer">
+      Oluşturulmuştur UI UX Pro Max <code>search.py --design-system</code> ile &middot;
+      Kaynak: <code>ui-ux-pro-max-skill-main / src/ui-ux-pro-max/scripts/search.py</code>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,323 @@
+/* ==========================================================================
+   Weekly Load Bar Chart
+   ========================================================================== */
+
+.weekly-load-bar {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-xl);
+  padding: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 280px;
+}
+
+.weekly-load-bar.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-tertiary);
+  font-style: italic;
+}
+
+/* Header */
+.bar-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--space-4);
+}
+
+.bar-title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin: 0;
+}
+
+.bar-subtitle {
+  font-size: var(--font-size-sm);
+  color: var(--color-text-tertiary);
+}
+
+/* Chart Area */
+.bar-chart {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  min-height: 160px;
+  overflow-x: auto;
+  padding: 0 var(--space-1) var(--space-2);
+}
+
+/* Week Bar */
+.week-bar {
+  flex: 1;
+  min-width: 40px;
+  max-width: 80px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  cursor: default;
+  transition: transform var(--transition-fast);
+}
+
+.week-bar:hover {
+  transform: translateY(-2px);
+}
+
+.week-bar.current {
+  /* Highlight current week */
+}
+
+.week-bar:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 4px;
+  border-radius: var(--radius-md);
+}
+
+/* Columns */
+.bar-columns {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  width: 100%;
+  height: 120px;
+  position: relative;
+}
+
+.bar-column {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.bar-fill {
+  width: 100%;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  transition: height var(--transition-normal), background var(--transition-fast);
+  position: relative;
+  min-height: 2px;
+}
+
+.bar-fill.tss {
+  background: linear-gradient(180deg, var(--color-success) 0%, var(--color-success-light) 100%);
+}
+
+.bar-fill.duration {
+  background: linear-gradient(180deg, var(--color-warning) 0%, var(--color-warning-light) 100%);
+}
+
+.bar-fill.count {
+  background: linear-gradient(180deg, var(--color-primary) 0%, var(--color-primary-light) 100%);
+}
+
+.bar-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(180deg, rgba(255,255,255,0.3) 0%, transparent 50%);
+  border-radius: inherit;
+}
+
+.bar-value {
+  font-size: var(--font-size-xs);
+  font-weight: var(--font-weight-bold);
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  margin-top: 2px;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+}
+
+/* Label */
+.bar-label {
+  font-size: var(--font-size-xs);
+  color: var(--color-text-secondary);
+  text-align: center;
+  white-space: nowrap;
+  padding-top: 2px;
+}
+
+.bar-label .current-badge {
+  display: inline-block;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  padding: 1px 6px;
+  border-radius: var(--radius-full);
+  font-weight: var(--font-weight-semibold);
+  font-size: 10px;
+}
+
+/* Tooltip */
+.bar-tooltip {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%) translateY(-8px);
+  background: var(--color-neutral-900);
+  color: var(--color-neutral-50);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-xs);
+  white-space: nowrap;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--transition-fast), visibility var(--transition-fast), transform var(--transition-fast);
+  z-index: var(--z-tooltip);
+  box-shadow: var(--shadow-lg);
+}
+
+.bar-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: var(--color-neutral-900);
+}
+
+.week-bar:hover .bar-tooltip,
+.week-bar:focus .bar-tooltip {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(-4px);
+}
+
+.tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: 1px 0;
+}
+
+.tooltip-row:first-child {
+  border-bottom: 1px solid rgba(255,255,255,0.1);
+  padding-bottom: 4px;
+  margin-bottom: 4px;
+}
+
+/* Legend */
+.bar-legend {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-6);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-border-subtle);
+  flex-wrap: wrap;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
+.legend-color {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-sm);
+}
+
+.legend-color.tss {
+  background: linear-gradient(180deg, var(--color-success), var(--color-success-light));
+}
+
+.legend-color.duration {
+  background: linear-gradient(180deg, var(--color-warning), var(--color-warning-light));
+}
+
+.legend-color.count {
+  background: linear-gradient(180deg, var(--color-primary), var(--color-primary-light));
+}
+
+/* Current week highlight */
+.week-bar.current .bar-fill.tss {
+  box-shadow: 0 0 12px var(--color-success);
+}
+
+.week-bar.current .bar-fill.duration {
+  box-shadow: 0 0 12px var(--color-warning);
+}
+
+.week-bar.current .bar-fill.count {
+  box-shadow: 0 0 12px var(--color-primary);
+}
+
+.week-bar.current .bar-label span {
+  font-weight: var(--font-weight-bold);
+  color: var(--color-primary);
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .bar-chart {
+    gap: var(--space-1);
+  }
+  
+  .week-bar {
+    min-width: 32px;
+    max-width: 50px;
+  }
+  
+  .bar-columns {
+    height: 100px;
+  }
+  
+  .bar-value {
+    font-size: 10px;
+  }
+  
+  .bar-legend {
+    gap: var(--space-3);
+  }
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .bar-fill,
+  .week-bar {
+    transition: none !important;
+  }
+}
+
+/* High contrast */
+@media (prefers-contrast: more) {
+  .weekly-load-bar {
+    border-width: 2px;
+  }
+  .bar-fill {
+    border: 1px solid currentColor;
+  }
+}
+
+/* Print */
+@media print {
+  .weekly-load-bar {
+    break-inside: avoid;
+    box-shadow: none;
+    border: 1px solid #ccc;
+  }
+  .bar-fill {
+    background: none !important;
+    border: 1px solid #000;
+  }
+  .bar-fill.tss { border-color: green; }
+  .bar-fill.duration { border-color: orange; }
+  .bar-fill.count { border-color: blue; }
+}

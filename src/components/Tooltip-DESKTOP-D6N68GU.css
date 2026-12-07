@@ -1,0 +1,92 @@
+/* ==========================================================================
+   Tooltip — Fitness Dashboard Design Language
+   Based on Emil Kowalski's Design Engineering
+   ========================================================================== */
+
+.tooltip-wrapper {
+  display: inline-flex;
+  position: relative;
+}
+
+.tooltip {
+  position: absolute;
+  z-index: 2000;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--color-foreground);
+  color: var(--color-background);
+  font-size: 0.875rem;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  /* Tooltips appear fast — 125ms */
+  transition: transform 125ms var(--ease-out), opacity 125ms var(--ease-out);
+  transform-origin: var(--transform-origin, bottom center);
+}
+
+/* Instant appearance on subsequent hovers — no animation delay */
+.tooltip[data-instant] {
+  transition-duration: 0ms;
+}
+
+/* Placement variants */
+.tooltip.top {
+  bottom: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(0);
+}
+
+.tooltip.top[data-instant] {
+  transform: translateX(-50%) translateY(-4px);
+}
+
+.tooltip.bottom {
+  top: calc(100% + 8px);
+  left: 50%;
+  transform: translateX(-50%) translateY(0);
+}
+
+.tooltip.bottom[data-instant] {
+  transform: translateX(-50%) translateY(4px);
+}
+
+.tooltip.left {
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%) translateX(0);
+}
+
+.tooltip.left[data-instant] {
+  transform: translateY(-50%) translateX(-4px);
+}
+
+.tooltip.right {
+  left: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%) translateX(0);
+}
+
+.tooltip.right[data-instant] {
+  transform: translateY(-50%) translateX(4px);
+}
+
+/* Touch device hover gating — touch devices false-positive on hover */
+@media (hover: hover) and (pointer: fine) {
+  .tooltip-wrapper:hover .tooltip {
+    opacity: 1;
+    transform: translateX(-50%) translateY(-4px);
+  }
+
+  .tooltip-wrapper.bottom:hover .tooltip {
+    transform: translateX(-50%) translateY(4px);
+  }
+
+  .tooltip-wrapper.left:hover .tooltip {
+    transform: translateY(-50%) translateX(-4px);
+  }
+
+  .tooltip-wrapper.right:hover .tooltip {
+    transform: translateY(-50%) translateX(4px);
+  }
+}

@@ -1,0 +1,203 @@
+/* ==========================================================================
+   Empty State Widget
+   ========================================================================== */
+
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: var(--space-8) var(--space-6);
+  background: var(--color-bg-surface);
+  border: 1px dashed var(--color-border-default);
+  border-radius: var(--radius-xl);
+  min-height: 200px;
+}
+
+.empty-state.compact {
+  display: flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  text-align: left;
+  min-height: auto;
+  border-style: solid;
+  border-width: 1px;
+}
+
+.empty-illustration {
+  font-size: 4rem;
+  margin-bottom: var(--space-4);
+  opacity: 0.6;
+  line-height: 1;
+}
+
+.empty-state.compact .empty-illustration {
+  font-size: 2rem;
+  margin-bottom: 0;
+  margin-right: 0;
+  opacity: 0.8;
+}
+
+.empty-content {
+  flex: 1;
+  min-width: 0;
+}
+
+.empty-title {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-semibold);
+  color: var(--color-text-primary);
+  margin: 0 0 var(--space-2);
+}
+
+.empty-state.compact .empty-title {
+  font-size: var(--font-size-base);
+  margin: 0 0 2px;
+}
+
+.empty-description {
+  color: var(--color-text-secondary);
+  max-width: 320px;
+  margin: 0 auto var(--space-4);
+  line-height: var(--line-height-relaxed);
+}
+
+.empty-state.compact .empty-description {
+  margin: 0 0 var(--space-2);
+  max-width: none;
+  font-size: var(--font-size-sm);
+}
+
+.empty-actions {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.empty-state.compact .empty-actions {
+  justify-content: flex-start;
+  margin-top: var(--space-1);
+}
+
+.empty-state .btn {
+  white-space: nowrap;
+}
+
+/* Button styles (inline for demo) */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  text-decoration: none;
+  line-height: 1.5;
+}
+
+.btn-sm {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--font-size-xs);
+}
+
+.btn-primary {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-color: var(--color-primary);
+}
+
+.btn-primary:hover {
+  background: var(--color-primary-hover);
+  border-color: var(--color-primary-hover);
+}
+
+.btn-secondary {
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  border-color: var(--color-border-default);
+}
+
+.btn-secondary:hover {
+  background: var(--color-bg-hover);
+  border-color: var(--color-border-strong);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--color-text-secondary);
+}
+
+.btn-ghost:hover {
+  background: var(--color-bg-hover);
+  color: var(--color-text-primary);
+}
+
+.btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--color-border-focus);
+  outline-offset: 2px;
+}
+
+/* Specific empty state types */
+.empty-state.warning {
+  border-color: var(--color-warning);
+  background: var(--color-warning-light);
+}
+
+.empty-state.error {
+  border-color: var(--color-danger);
+  background: var(--color-danger-light);
+}
+
+.empty-state.success {
+  border-color: var(--color-success);
+  background: var(--color-success-light);
+}
+
+/* Animations */
+@keyframes empty-pulse {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+.empty-state .empty-illustration {
+  animation: empty-pulse 3s ease-in-out infinite;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  .empty-state .empty-illustration {
+    animation: none;
+  }
+}
+
+/* High contrast */
+@media (prefers-contrast: more) {
+  .empty-state {
+    border-width: 2px;
+    border-style: solid;
+  }
+}
+
+/* Print */
+@media print {
+  .empty-state {
+    break-inside: avoid;
+    box-shadow: none;
+    border: 1px solid #ccc;
+  }
+}
