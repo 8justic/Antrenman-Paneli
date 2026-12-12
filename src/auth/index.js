@@ -8,13 +8,13 @@ export function createAuthService({ store, providers, merge = mergeActivities, n
     authChangeCallbacks.forEach(cb => cb())
   }
 
-  async function handleCallback(providerName, code) {
+  async function handleCallback(providerName, code, state) {
     const provider = providers[providerName]
     if (!provider || !provider.handleCallback) {
       throw new Error(`Provider ${providerName} does not support OAuth callback`)
     }
 
-    const credentials = await provider.handleCallback(code)
+    const credentials = await provider.handleCallback(code, state)
     await store.set(providerName, credentials)
     await store.setActive(providerName)
     notifyAuthChange()
@@ -41,6 +41,42 @@ export function createAuthService({ store, providers, merge = mergeActivities, n
 
   function getActiveProvider() {
     return store.info().then(info => info.activeProvider)
+  }
+
+  async function isConnected(providerName) {
+    const info = await store.info()
+    return Boolean(info.providers[providerName])
+  }
+
+  async function getShoes() {
+    const provider = providers.strava
+    if (!provider?.fetchShoes) {
+      throw new Error('Strava ayakkabı verisi bu sağlayıcıda desteklenmiyor.')
+    }
+
+    let credentials = await store.get('strava')
+    if (!credentials) {
+      throw new Error('Strava hesabı bağlı değil.')
+    }
+
+    const expiresAt = Number(credentials.expiresAt)
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now() + 60_000) {
+      if (!credentials.refreshToken || !provider.refreshToken) {
+        throw new Error('Strava oturumu yenilenemedi. Strava hesabını yeniden bağlayın.')
+      }
+
+      const refreshed = await provider.refreshToken(credentials.refreshToken)
+      credentials = {
+        ...credentials,
+        ...refreshed,
+        athleteId: refreshed.athleteId && refreshed.athleteId !== 'undefined'
+          ? refreshed.athleteId
+          : credentials.athleteId,
+      }
+      await store.set('strava', credentials)
+    }
+
+    return provider.fetchShoes(credentials)
   }
 
   async function syncActiveProvider() {
@@ -131,6 +167,8 @@ export function createAuthService({ store, providers, merge = mergeActivities, n
     logout,
     getActiveProvider,
     setActiveProvider,
+    isConnected,
+    getShoes,
     syncActiveProvider,
     getActivities,
     getWellness,

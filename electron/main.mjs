@@ -1,3 +1,4 @@
+import 'dotenv/config'
 import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { app, BrowserWindow, dialog, ipcMain, safeStorage, shell } = require('electron')
@@ -7,7 +8,7 @@ import path from 'node:path'
 import { createCredentialStore } from '../server/credentialStore.js'
 import { startDashboardServer, closeServer } from '../server/start.js'
 import { getCredentialPaths } from '../server/appPaths.js'
-import { setupAuthIpc } from './auth-store.mjs'
+import { setupAuthIpc, handleStravaCallback } from './auth-store.mjs'
 
 const authToken = crypto.randomBytes(32).toString('hex')
 const isSmokeTest = process.argv.includes('--smoke-test')
@@ -108,6 +109,7 @@ async function startDesktop() {
   const started = await startDashboardServer({
     credentialStore,
     authToken,
+    onStravaCallback: ({ code, state }) => handleStravaCallback(code, state),
     staticDir: resolveStaticDir(),
     allowedOrigins: [],
     allowedHostPort: null,
@@ -121,7 +123,9 @@ async function startDesktop() {
   ipcMain.handle('app:get-token', () => authToken)
 
   // Setup auth IPC
-  setupAuthIpc(app)
+  setupAuthIpc(app, {
+    stravaRedirectUri: `${dashboardUrl}/api/auth/strava/callback`,
+  })
 
   if (isSmokeTest) {
     const healthResponse = await fetch(`${dashboardUrl}/api/health`, {

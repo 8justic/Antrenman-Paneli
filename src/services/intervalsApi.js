@@ -327,6 +327,26 @@ export async function desktopLogout(providerName) {
   return auth.logout(providerName)
 }
 
+export async function isStravaConnected() {
+  if (!isDesktopMode()) return false
+  const auth = getDesktopAuth()
+  if (typeof auth?.isConnected !== 'function') {
+    throw new Error('Strava bağlantı durumu bu uygulama sürümünde desteklenmiyor.')
+  }
+  return auth.isConnected('strava')
+}
+
+export async function getStravaShoes() {
+  if (!isDesktopMode()) {
+    throw new Error('Strava ayakkabı verileri masaüstü uygulamasında kullanılabilir.')
+  }
+  const auth = getDesktopAuth()
+  if (typeof auth?.getShoes !== 'function') {
+    throw new Error('Strava ayakkabı verisi bu uygulama sürümünde desteklenmiyor.')
+  }
+  return auth.getShoes()
+}
+
 export async function desktopSetActive(providerName) {
   if (!isDesktopMode()) throw new Error('Not in desktop mode')
   const auth = getDesktopAuth()

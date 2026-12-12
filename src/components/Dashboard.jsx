@@ -22,6 +22,7 @@ import CoachNotes from './CoachNotes'
 import RacePredictions from './RacePredictions'
 import NewsFeed from './NewsFeed'
 import WeatherForecast from './WeatherForecast'
+import ShoesView from './ShoesView'
 import { ACTIVITY_TAG_STORAGE_KEY, getActivityTagKey, parseActivityTags } from '../utils/activityTags'
 import { getActivityIntervals } from '../services/intervalsApi'
 import { RACE_TYPE_STORAGE_KEY, parseRaceTypes } from '../utils/raceClassification'
@@ -315,6 +316,7 @@ export default function Dashboard({
         { id: 'watch', label: 'Akıllı Saat' },
         { id: 'distribution', label: 'Dağılım' },
         { id: 'activities', label: 'Etkinlikler', count: activitiesData.length },
+        { id: 'shoes', label: 'Ayakkabılar' },
         { id: 'fitness', label: 'Fitness', count: fitnessHistory.length },
         { id: 'wellness', label: 'Wellness', count: wellnessData.length },
         { id: 'local-files', label: 'Yerel Dosyalar', count: uploadedFiles.length },
@@ -535,14 +537,14 @@ export default function Dashboard({
               <div className="card">
                 <div className="card-header">
                   <h2 className="section-title">📅 Yıllık Aktivite Isı Haritası</h2>
-                  <span className="section-meta">Son 52 Hafta</span>
+                  <span className="section-meta">{new Date().getFullYear()} yılı</span>
                 </div>
                 <div className="card-body">
                   <div className="heatmap-info-banner">
                     <div className="heatmap-info-icon">ℹ️</div>
                     <span>
-                      Isı haritası, son 52 haftanızı {activitiesData.length} etkinlikle harita haline getirir.
-                      <br/>Hu renkler: Daha az antrenman yükü, <strong>kırmızı/beyaz</strong>: Yüksek intensite/neuromuscular.
+                      Isı haritası, {new Date().getFullYear()} yılındaki {activitiesData.length} etkinliği günlük yüke göre renklendirir.
+                      <br/>Renk açıktan koyuya doğru günlük antrenman yükünü (TSS) gösterir; koyu yeşil yüksek yük demektir.
                       <br/>Her hücreyi tıklayın: O günün TSS, süre, aktivite ve zona dağılımı detaylarını görürsünüz.
                     </span>
                   </div>
@@ -609,6 +611,8 @@ export default function Dashboard({
                 {raceTypeError && <p className="mt-2 text-red-600 text-sm">{raceTypeError}</p>}
               </div>
             )}
+
+            {activeTab === 'shoes' && <ShoesView />}
 
             {activeTab === 'fitness' && (
               <div className="card">

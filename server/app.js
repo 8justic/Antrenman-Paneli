@@ -175,6 +175,7 @@ export function createDashboardApp({
   rateLimitWindowMs = 60000,
   rateLimitMax = 240,
   verifyCredentials = verifyIntervalsCredentials,
+  onStravaCallback,
   fetchNews = getRunningNews,
   fetchWeather = getWeatherForecast,
   logger = console,
@@ -258,9 +259,11 @@ export function createDashboardApp({
   // Auth token validation with audit logging
   if (authToken) {
     app.use('/api', (request, response, next) => {
+      const isStravaCallback = request.method === 'GET'
+        && request.originalUrl.split('?')[0] === '/api/auth/strava/callback'
       const headerToken = String(request.get('x-app-token') || '')
       const bearerToken = String(request.get('authorization') || '').replace(/^Bearer\s+/i, '')
-      if (headerToken === authToken || bearerToken === authToken) return next()
+      if (isStravaCallback || headerToken === authToken || bearerToken === authToken) return next()
       audit.authFailure(getClientIp(request), 'invalid_token', request.path)
       response.status(401).json({ error: 'Bu istek için uygulama oturumu doğrulanamadı.' })
     })
@@ -571,62 +574,31 @@ export function createDashboardApp({
     }
   })
 
-  // Strava OAuth callback
+  // Strava redirects here from the system browser; state validation happens in the OAuth provider.
   app.get('/api/auth/strava/callback', async (request, response) => {
     const { code, state, error } = request.query
 
     if (error) {
-      return response.redirect(`/shared-auth/error?error=${encodeURIComponent(error)}`)
+      return response.status(400).type('text').send('Strava authorization was not approved. Return to the app and try again.')
     }
 
-    if (!code) {
-      return response.status(400).json({ error: 'Strava authorization code missing' })
+    if (!code || !state) {
+      return response.status(400).type('text').send('Strava authorization response is incomplete. Return to the app and try again.')
     }
 
-    const clientId = process.env.STRAVA_CLIENT_ID
-    const clientSecret = process.env.STRAVA_CLIENT_SECRET
-    const redirectUri = process.env.STRAVA_REDIRECT_URI || `${request.protocol}://${request.get('host')}/api/shared/strava/callback`
-
-    if (!clientId || !clientSecret) {
-      return response.status(500).json({ error: 'Strava OAuth yapılandırılmamış. STRAVA_CLIENT_ID ve STRAVA_CLIENT_SECRET gerekli.' })
+    if (typeof onStravaCallback !== 'function') {
+      return response.status(503).type('text').send('Strava OAuth is unavailable in this app instance.')
     }
 
     try {
-      const tokenResponse = await fetch('https://www.strava.com/oauth/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          client_id: clientId,
-          client_secret: clientSecret,
-          code,
-          grant_type: 'authorization_code',
-        }),
+      await onStravaCallback({
+        code: String(code),
+        state: String(state),
       })
-
-      if (!tokenResponse.ok) {
-        const errorData = await tokenResponse.json().catch(() => ({}))
-        return response.status(400).json({ error: errorData.message || 'Strava token exchange failed' })
-      }
-
-      const tokenData = await tokenResponse.json()
-
-      // Store Strava credentials
-      await credentialStore.set('strava', {
-        provider: 'strava',
-        source: 'oauth',
-        accessToken: tokenData.access_token,
-        refreshToken: tokenData.refresh_token,
-        expiresAt: Date.now() + (tokenData.expires_in || 21600) * 1000,
-        athleteId: String(tokenData.athlete?.id),
-        athleteName: tokenData.athlete?.firstname || '',
-        connectedAt: new Date().toISOString(),
-      })
-
-      // Redirect back to frontend with success
-      return response.redirect(`${request.protocol}://${request.get('host')}/shared-auth/success?provider=strava&athleteId=${encodeURIComponent(String(tokenData.athlete?.id))}`)
+      return response.status(200).type('text').send('Strava connected. Return to Antrenman Paneli and refresh Ayakkabılar.')
     } catch (error) {
-      console.error('Strava callback error:', error)
-      return response.status(500).json({ error: 'Strava authentication failed' })
+      logger.error?.('Strava OAuth callback failed:', error.message)
+      return response.status(400).type('text').send('Strava connection could not be completed. Return to the app and restart the connection.')
     }
   })
 

@@ -12,7 +12,7 @@ import { getCredentialPaths } from '../server/appPaths.js'
 
 let authService = null
 
-function getAuthService(appPath) {
+function getAuthService(appPath, stravaRedirectUri) {
   if (!authService) {
     const paths = getCredentialPaths({ rootDir: appPath })
     const store = createMultiProviderStore({ 
@@ -22,9 +22,9 @@ function getAuthService(appPath) {
     })
     const providers = {
       strava: createStravaProvider({ 
-        clientId: process.env.VITE_STRAVA_CLIENT_ID || '123', 
-        clientSecret: process.env.VITE_STRAVA_CLIENT_SECRET || 'secret',
-        redirectUri: `http://localhost:3000/callback`,
+        clientId: process.env.STRAVA_CLIENT_ID || process.env.VITE_STRAVA_CLIENT_ID || '',
+        clientSecret: process.env.STRAVA_CLIENT_SECRET || process.env.VITE_STRAVA_CLIENT_SECRET || '',
+        redirectUri: stravaRedirectUri || process.env.STRAVA_REDIRECT_URI || 'http://127.0.0.1:3000/api/auth/strava/callback',
       }),
       intervals: createIntervalsProvider({}),
       trainingpeaks: createTPProvider({ 
@@ -38,57 +38,56 @@ function getAuthService(appPath) {
   return authService
 }
 
-export function setupAuthIpc(app) {
+export function setupAuthIpc(app, { stravaRedirectUri } = {}) {
   const appPath = app.getAppPath()
+  const getService = () => getAuthService(appPath, stravaRedirectUri)
   
   ipcMain.handle('auth:login', async (_event, providerName) => {
-    const service = getAuthService(appPath)
-    return service.login(providerName)
+    return getService().login(providerName)
   })
   
-  ipcMain.handle('auth:handle-callback', async (_event, providerName, code) => {
-    const service = getAuthService(appPath)
-    return service.handleCallback(providerName, code)
+  ipcMain.handle('auth:handle-callback', async (_event, providerName, code, state) => {
+    return getService().handleCallback(providerName, code, state)
   })
   
   ipcMain.handle('auth:logout', async (_event, providerName) => {
-    const service = getAuthService(appPath)
-    return service.logout(providerName)
+    return getService().logout(providerName)
   })
   
   ipcMain.handle('auth:set-active', async (_event, providerName) => {
-    const service = getAuthService(appPath)
-    return service.setActiveProvider(providerName)
+    return getService().setActiveProvider(providerName)
   })
   
   ipcMain.handle('auth:get-active', async () => {
-    const service = getAuthService(appPath)
-    return service.getActiveProvider()
+    return getService().getActiveProvider()
   })
   
   ipcMain.handle('auth:sync', async () => {
-    const service = getAuthService(appPath)
-    return service.syncActiveProvider()
+    return getService().syncActiveProvider()
   })
   
   ipcMain.handle('auth:get-activities', async () => {
-    const service = getAuthService(appPath)
-    return service.getActivities()
+    return getService().getActivities()
   })
   
   ipcMain.handle('auth:get-wellness', async () => {
-    const service = getAuthService(appPath)
-    return service.getWellness()
+    return getService().getWellness()
+  })
+
+  ipcMain.handle('auth:is-connected', async (_event, providerName) => {
+    return getService().isConnected(providerName)
+  })
+
+  ipcMain.handle('auth:get-shoes', async () => {
+    return getService().getShoes()
   })
   
   ipcMain.handle('auth:get-info', async () => {
-    const service = getAuthService(appPath)
-    const info = await service.getActiveProvider()
-    return info
+    return getService().getActiveProvider()
   })
   
   ipcMain.handle('auth:on-change', (_event, callback) => {
-    const service = getAuthService(appPath)
+    getService()
     // Note: This is a simplified version - real implementation would need
     // to handle the callback properly across IPC boundaries
     return () => {}
@@ -111,4 +110,9 @@ export function createAuthServiceForTest() {
     }),
   }
   return createAuthService({ store, providers, merge: mergeActivities, normalize: normalizeActivity })
+}
+
+export async function handleStravaCallback(code, state) {
+  if (!authService) throw new Error('Strava OAuth servisi başlatılmadı.')
+  return authService.handleCallback('strava', code, state)
 }

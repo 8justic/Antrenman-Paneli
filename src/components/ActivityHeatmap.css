@@ -1,22 +1,37 @@
 /* ==========================================================================
    ActivityHeatmap - Design System Token Based Styles
-   Uses CSS variables from App.css design system
+   Redesigned for readability: full-width calendar, sequential heat ramp,
+   compact weekly summaries, clean year overview and detail panel.
    ========================================================================== */
 
 /* ============ HEATMAP COLOR TOKENS ============ */
-/* Perceptually uniform, colorblind-safe training colors using design system tokens */
+/* Sequential ramp (light -> dark) for training load intensity.
+   Works on light and dark surfaces because every filled cell carries its
+   own ink color (see .heatmap-cell.has-activity). */
 :root {
-  /* Heatmap intensity levels - mapped to design system colors */
-  --heatmap-0: var(--color-gray-100);      /* Empty day - light gray */
-  --heatmap-1: var(--color-success-light); /* Zone 1 - Recovery */
-  --heatmap-2: var(--color-success);       /* Zone 2 - Endurance */
-  --heatmap-3: var(--color-primary);       /* Zone 3 - Tempo */
-  --heatmap-4: var(--color-primary-hover); /* Zone 4 - Threshold */
-  --heatmap-5: var(--color-warning);       /* Zone 5 - VO2max */
-  --heatmap-6: var(--color-warning-light); /* Zone 6 - Anaerobic */
-  --heatmap-7: var(--color-danger);        /* Zone 7 - Neuromuscular */
+  --heatmap-0: var(--color-neutral-100);
+  --heatmap-1: #d1fae5;
+  --heatmap-2: #a7f3d0;
+  --heatmap-3: #6ee7b7;
+  --heatmap-4: #34d399;
+  --heatmap-5: #10b981;
+  --heatmap-6: #059669;
+  --heatmap-7: #047857;
 
-  /* Legacy support for inline style fallbacks */
+  --heatmap-ink-soft: #064e3b;
+  --heatmap-ink-strong: #ffffff;
+
+  /* Training zone colors (distinct from the load ramp) */
+  --zone-0: var(--color-neutral-200);
+  --zone-1: #a5b4fc;
+  --zone-2: #60a5fa;
+  --zone-3: #2dd4bf;
+  --zone-4: #fbbf24;
+  --zone-5: #fb923c;
+  --zone-6: #f87171;
+  --zone-7: #b91c1c;
+
+  /* Legacy aliases */
   --color-heatmap-0: var(--heatmap-0);
   --color-heatmap-1: var(--heatmap-1);
   --color-heatmap-2: var(--heatmap-2);
@@ -25,16 +40,23 @@
   --color-heatmap-5: var(--heatmap-5);
   --color-heatmap-6: var(--heatmap-6);
   --color-heatmap-7: var(--heatmap-7);
-  
-  /* Zone labels for legend */
-  --zone-0-label: 'Yok';
-  --zone-1-label: 'Z1: Aktif Toparlanma';
-  --zone-2-label: 'Z2: Dayanıklılık';
-  --zone-3-label: 'Z3: Tempo';
-  --zone-4-label: 'Z4: Laktat Eşiği';
-  --zone-5-label: 'Z5: VO2max';
-  --zone-6-label: 'Z6: Anaerobik';
-  --zone-7-label: 'Z7: Nöromüsküler';
+
+  --heatmap-row-stripe: rgba(148, 163, 184, 0.07);
+  --heatmap-cell-shadow: 0 4px 10px rgba(4, 120, 87, 0.18);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-color-mode='light']) {
+    --heatmap-0: var(--color-neutral-800);
+    --heatmap-row-stripe: rgba(148, 163, 184, 0.09);
+    --heatmap-cell-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  }
+}
+
+:root[data-color-mode='dark'] {
+  --heatmap-0: var(--color-neutral-800);
+  --heatmap-row-stripe: rgba(148, 163, 184, 0.09);
+  --heatmap-cell-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
 }
 
 /* ============ CONTAINER ============ */
@@ -43,190 +65,237 @@
   font-family: inherit;
 }
 
+/* The dashboard already frames this component in a card – no double frame */
+.heatmap-container {
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: 0;
+  box-shadow: none;
+}
+
 .heatmap-info-banner {
-  background: var(--bg-surface);
-  border: 1px solid var(--border-subtle);
+  background: var(--bg-tertiary);
+  border: 1px solid var(--border-light);
   border-radius: var(--radius-md);
   padding: var(--space-3) var(--space-4);
   margin-bottom: var(--space-4);
   font-size: 0.75rem;
-  color: var(--text-tertiary);
+  line-height: 1.5;
+  color: var(--text-secondary);
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
 }
 
 .heatmap-info-banner .heatmap-info-icon {
   color: var(--color-primary);
-  font-size: 1rem;
+  font-size: 0.95rem;
+  line-height: 1.4;
   flex-shrink: 0;
-}
-
-.heatmap-container {
-  background: var(--bg-card);
-  border: 1px solid var(--border-light);
-  border-radius: var(--radius-xl);
-  padding: var(--space-5);
-  box-shadow: var(--shadow-sm);
 }
 
 /* ============ HEADER BAR ============ */
 .heatmap-header-bar {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  margin-bottom: var(--space-5);
+  align-items: flex-end;
+  margin-bottom: var(--space-4);
   flex-wrap: wrap;
   gap: var(--space-4);
 }
 
-.heatmap-title h2,
-.heatmap-title h3 {
+.heatmap-title h2 {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: 1.125rem;
   font-weight: 700;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
+  text-transform: capitalize;
 }
 
 .heatmap-year-stats {
   margin-top: var(--space-1);
-  font-size: 0.85rem;
-  color: var(--text-tertiary);
-}
-
-.heatmap-month-stats {
-  display: flex;
-  gap: var(--space-5);
-  margin-top: var(--space-2);
   font-size: 0.8rem;
   color: var(--text-tertiary);
 }
 
+.heatmap-year-stats strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.heatmap-month-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-4);
+  margin-top: var(--space-2);
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
+}
+
+.heatmap-month-stats > span {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
 .heatmap-month-stats strong {
   color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.heatmap-acwr-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px;
+  border-radius: var(--radius-full);
+  background: var(--bg-tertiary);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.heatmap-acwr-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 .heatmap-controls {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .heatmap-select {
-  padding: var(--space-2) var(--space-3);
+  height: 34px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--border-light);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
   background: var(--bg-card);
   color: var(--text-primary);
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   cursor: pointer;
+}
+
+.heatmap-select:hover {
+  border-color: var(--border-medium);
 }
 
 .heatmap-select:focus {
   outline: none;
   border-color: var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-light);
+  box-shadow: var(--focus-ring);
 }
 
 .heatmap-view-toggle {
-  display: flex;
-  gap: var(--space-2);
-  margin-left: var(--space-3);
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-lg);
 }
 
 .heatmap-view-btn {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: 1px solid var(--border-light);
+  height: 28px;
+  padding: 0 var(--space-3);
+  border: 0;
   border-radius: var(--radius-md);
-  background: var(--bg-card);
+  background: transparent;
   color: var(--text-tertiary);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
   cursor: pointer;
-  transition: all var(--transition-fast);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  transition: background var(--transition-fast), color var(--transition-fast);
 }
 
 .heatmap-view-btn:hover {
-  background: var(--bg-hover);
-  border-color: var(--color-primary);
-  color: var(--color-primary);
+  color: var(--text-primary);
 }
 
 .heatmap-view-btn.active {
-  background: var(--color-primary);
-  border-color: var(--color-primary);
-  color: white;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  box-shadow: var(--shadow-xs);
+}
+
+.heatmap-view-btn svg {
+  width: 13px;
+  height: 13px;
 }
 
 /* ============ WEEKDAY HEADER ============ */
 .heatmap-weekday-header {
   display: grid;
-  grid-template-columns: 55px repeat(7, 36px) 120px;
-  gap: 3px;
-  padding-left: 3px;
+  grid-template-columns: 88px repeat(7, minmax(44px, 1fr)) 220px;
+  gap: 8px;
+  padding: 0 8px var(--space-2);
 }
 
 .heatmap-week-label {
-  width: 55px;
+  width: auto;
 }
 
 .heatmap-weekday-label {
-  width: 36px;
-  height: 28px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
   color: var(--text-tertiary);
-  border-bottom: 2px solid var(--border-light);
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border-light);
 }
 
 .heatmap-weekday-label.weekend {
-  color: var(--color-warning);
+  color: var(--text-muted);
 }
 
 .heatmap-weekly-header {
-  width: 120px;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.65rem;
+  align-items: flex-end;
+  justify-content: flex-start;
+  padding: 0 0 4px var(--space-1);
+  font-size: 0.66rem;
   font-weight: 700;
-  color: var(--text-muted);
-  border-bottom: 2px solid var(--border-light);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-light);
 }
 
 /* ============ WEEKS GRID ============ */
 .heatmap-weeks-grid {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
 }
 
 .heatmap-week-row {
   display: grid;
-  grid-template-columns: 55px repeat(7, 36px) 120px;
-  gap: 3px;
-  align-items: center;
-  border-radius: 8px;
-  padding: 4px 0;
+  grid-template-columns: 88px repeat(7, minmax(44px, 1fr)) 220px;
+  gap: 8px;
+  align-items: stretch;
+  border-radius: var(--radius-xl);
+  padding: 6px 8px;
   transition: background var(--transition-fast);
 }
 
 .heatmap-week-row:nth-child(even) {
-  background: var(--bg-primary);
-}
-
-.heatmap-week-row:nth-child(odd) {
-  background: var(--bg-tertiary);
+  background: var(--heatmap-row-stripe);
 }
 
 .heatmap-week-row:hover {
@@ -234,387 +303,315 @@
 }
 
 .heatmap-week-label {
-  width: 55px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-tertiary);
-  text-align: right;
-  padding-right: var(--space-3);
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  justify-content: center;
   gap: 2px;
+  min-width: 0;
+}
+
+.heatmap-week-number {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-tertiary);
 }
 
 .heatmap-week-date-range {
   font-size: 0.65rem;
   font-weight: 400;
   color: var(--text-muted);
+  white-space: nowrap;
 }
 
 /* ============ DAY CELLS ============ */
 .heatmap-cell {
-  width: 36px;
-  height: 36px;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: transform var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-normal);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
   position: relative;
+  width: 100%;
+  min-width: 0;
+  height: 58px;
+  border-radius: 10px;
+  background: var(--heatmap-0);
+  display: flex;
+  cursor: default;
   overflow: hidden;
-}
-
-.heatmap-cell:hover {
-  transform: scale(1.15);
-  z-index: 10;
-  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
-}
-
-.heatmap-cell.today {
-  border: 3px solid var(--color-primary);
-  box-shadow: 0 0 0 3px var(--color-primary-light), 0 4px 12px rgba(22, 163, 74, 0.2);
-}
-
-.heatmap-cell.other-month {
-  opacity: 0.4;
-}
-
-.heatmap-cell.other-month:hover {
-  opacity: 0.6;
+  transition: transform var(--transition-fast), box-shadow var(--transition-fast), background var(--transition-fast);
 }
 
 .heatmap-cell.has-activity {
-  /* Has activity styling handled by background color */
+  background: var(--cell-bg);
+  color: var(--cell-ink);
+  cursor: pointer;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.heatmap-cell.has-activity:hover {
+  transform: translateY(-1px);
+  box-shadow: var(--heatmap-cell-shadow);
+}
+
+.heatmap-cell.other-month {
+  background: transparent;
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+.heatmap-cell.today {
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+.heatmap-cell.has-activity.today {
+  box-shadow: 0 0 0 2px var(--color-primary), var(--shadow-sm);
 }
 
 .heatmap-cell-inner {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  position: relative;
   width: 100%;
   height: 100%;
-  z-index: 2;
+  display: flex;
 }
 
 .heatmap-day-number {
-  font-size: 0.7rem;
+  position: absolute;
+  top: 7px;
+  left: 9px;
+  font-size: 0.68rem;
   font-weight: 600;
   line-height: 1;
-  color: var(--text-secondary);
-}
-
-.heatmap-day-number.today {
-  font-weight: 700;
-  color: var(--color-primary);
+  color: var(--text-tertiary);
+  font-variant-numeric: tabular-nums;
 }
 
 .heatmap-cell.has-activity .heatmap-day-number {
-  color: var(--text-inverse);
+  color: var(--cell-ink);
 }
 
 .heatmap-tss-value {
-  font-size: 0.6rem;
+  position: absolute;
+  right: 9px;
+  bottom: 8px;
+  font-size: 0.82rem;
   font-weight: 700;
   line-height: 1;
-  color: var(--text-inverse);
+  color: var(--cell-ink);
+  font-variant-numeric: tabular-nums;
 }
 
-/* Type indicator */
-.heatmap-type-indicator {
+/* Sport type dot */
+.heatmap-type-dot {
   position: absolute;
-  bottom: 2px;
-  left: 2px;
-  right: 2px;
-  height: 3px;
-  border-radius: 0 0 6px 6px;
-  opacity: 0.8;
+  top: 8px;
+  right: 9px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.65);
 }
 
-/* Zone mini bars */
+/* Zone mini bars at the bottom of filled cells */
 .heatmap-zone-mini {
   position: absolute;
-  bottom: 0;
   left: 0;
   right: 0;
-  height: 4px;
+  bottom: 0;
+  height: 3px;
   display: flex;
   gap: 1px;
 }
 
 .heatmap-zone-bar {
-  flex: 1;
   height: 100%;
-  border-radius: 0 0 6px 6px;
-}
-
-/* Today ring */
-.heatmap-today-ring {
-  position: absolute;
-  inset: -2px;
-  border-radius: 8px;
-  border: 2px solid var(--color-primary);
-  pointer-events: none;
-  animation: heatmap-pulse 2s infinite;
-}
-
-@keyframes heatmap-pulse {
-  0%, 100% { box-shadow: 0 0 0 2px var(--color-primary); }
-  50% { box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.3); }
 }
 
 /* ============ WEEKLY SUMMARY ============ */
 .heatmap-weekly-summary {
-  width: 120px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
   padding: 0 var(--space-2);
 }
 
+.heatmap-weekly-empty {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
 .heatmap-acwr-indicator {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  font-size: 0.65rem;
-  font-weight: 700;
+  gap: 5px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.2;
+  min-width: 0;
 }
 
 .heatmap-acwr-dot {
-  width: 8px;
-  height: 8px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
+  flex-shrink: 0;
 }
 
-.heatmap-acwr-value {
+.heatmap-week-acwr-value {
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.heatmap-acwr-label {
-  font-size: 0.6rem;
+.heatmap-week-acwr-label {
+  font-size: 0.62rem;
+  font-weight: 600;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
 }
 
 .heatmap-weekly-totals {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 0.65rem;
-}
-
-.heatmap-weekly-row {
-  display: flex;
-  justify-content: space-between;
-  color: var(--text-primary);
-}
-
-.heatmap-weekly-tss {
-  font-weight: 600;
-}
-
-.heatmap-weekly-days {
+  font-size: 0.72rem;
   color: var(--text-tertiary);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.heatmap-weekly-totals strong {
+  color: var(--text-primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .heatmap-weekly-meta {
-  display: flex;
-  justify-content: space-between;
-  color: var(--text-tertiary);
-  font-size: 0.6rem;
-}
-
-.heatmap-peak-day {
-  font-size: 0.55rem;
-  color: var(--color-primary);
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  margin-top: 2px;
-  padding-top: 2px;
-  border-top: 1px solid var(--border-light);
+  font-size: 0.66rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* ============ MONTH TOTAL ============ */
 .heatmap-month-total {
-  display: grid;
-  grid-template-columns: 55px repeat(7, 36px) 120px;
-  gap: 3px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
   margin-top: var(--space-4);
-  padding-top: var(--space-4);
-  border-top: 2px solid var(--color-primary);
-  border-radius: 0 0 8px 8px;
-  background: linear-gradient(90deg, var(--color-primary-light), transparent);
-  padding: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-xl);
 }
 
 .heatmap-month-total-label {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 2px;
-  padding-right: var(--space-3);
-  font-size: 0.85rem;
+  font-size: 0.66rem;
   font-weight: 700;
-  color: var(--color-primary);
-  text-align: right;
-}
-
-.heatmap-month-avg {
-  font-size: 0.7rem;
-  font-weight: 400;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
   color: var(--text-tertiary);
 }
 
-.heatmap-month-total-cells {
-  display: contents;
+.heatmap-month-total-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+  font-size: 0.78rem;
+  color: var(--text-tertiary);
 }
 
-.heatmap-month-total-summary {
-  width: 120px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+.heatmap-month-total-stats span {
+  display: inline-flex;
+  align-items: baseline;
   gap: 4px;
-  padding-right: var(--space-2);
 }
 
-.heatmap-month-total-tss {
-  font-size: 1.1rem;
-  font-weight: 800;
-  color: var(--color-primary);
-  line-height: 1.2;
-}
-
-.heatmap-month-total-meta {
-  font-size: 0.7rem;
-  color: var(--text-tertiary);
-  display: flex;
-  gap: var(--space-4);
+.heatmap-month-total-stats strong {
+  color: var(--text-primary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ============ LEGEND ============ */
 .heatmap-legend {
   display: flex;
-  align-items: center;
-  gap: var(--space-5);
-  margin-top: var(--space-5);
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border-light);
   flex-wrap: wrap;
-  font-size: 0.75rem;
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border-light);
+  font-size: 0.7rem;
+  color: var(--text-tertiary);
 }
 
-.heatmap-legend-title {
-  font-weight: 600;
-  font-size: 0.85rem;
-  color: var(--text-primary);
-  margin-bottom: var(--space-2);
-  display: block;
-}
-
-.heatmap-legend-gradient-container {
+.heatmap-legend-scale {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
+}
+
+.heatmap-legend-caption {
+  font-weight: 600;
+  color: var(--text-secondary);
 }
 
 .heatmap-legend-gradient {
   display: flex;
   gap: 2px;
-  height: 20px;
-  border-radius: 6px;
-  overflow: hidden;
-  box-shadow: inset 0 1px 3px rgba(0,0,0,0.1);
 }
 
 .heatmap-legend-segment {
-  flex: 1;
-  min-width: 28px;
-  border-radius: 4px;
+  width: 20px;
+  height: 12px;
+  border-radius: 3px;
 }
 
 .heatmap-legend-items {
   display: flex;
-  gap: var(--space-5);
-  margin-left: auto;
   flex-wrap: wrap;
   align-items: center;
+  gap: var(--space-4);
+  margin-left: auto;
 }
 
 .heatmap-legend-item {
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 0.65rem;
+  font-size: 0.68rem;
 }
 
 .heatmap-legend-swatch {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
   border: 1px solid var(--border-light);
 }
 
 .heatmap-legend-swatch.empty {
   background: var(--heatmap-0);
-  border-color: var(--border);
-}
-
-.heatmap-legend-swatch.other-month {
-  background: var(--bg-tertiary);
-  opacity: 0.4;
-  border-color: var(--border);
 }
 
 .heatmap-legend-swatch.today {
-  width: 14px;
-  height: 14px;
-  border-radius: 6px;
-  background: var(--heatmap-3);
-  border: 3px solid var(--color-primary);
-  box-sizing: border-box;
+  background: transparent;
+  border: 2px solid var(--color-primary);
 }
 
-.heatmap-legend-swatch.zones {
-  background: linear-gradient(90deg, var(--color-danger), var(--color-warning), var(--color-warning-light), var(--color-success), var(--color-primary));
-  border-radius: 4px;
+.heatmap-legend-swatch.type {
+  border: 0;
+  border-radius: 50%;
+  background: var(--color-danger);
 }
 
-/* Legend descriptions - zone meanings */
-.heatmap-legend-desc {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-3) var(--space-2);
-  margin-top: var(--space-3);
-  font-size: 0.65rem;
-  color: var(--text-tertiary);
-}
-
-.heatmap-legend-desc span {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-/* TSS threshold descriptions */
-.heatmap-legend-thresholds {
-  display: flex;
-  gap: var(--space-2);
-  margin-top: var(--space-2);
-  font-size: 0.6rem;
-  color: var(--text-tertiary);
-}
-
-.heatmap-legend-thresholds span {
-  padding: 1px 4px;
-  border-radius: 3px;
-  background: var(--bg-tertiary);
+.heatmap-legend-note {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.68rem;
+  color: var(--text-muted);
 }
 
 /* ============ YEAR VIEW ============ */
@@ -625,147 +622,151 @@
 
 .heatmap-year-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 16px;
-}
-
-@media (max-width: 1024px) {
-  .heatmap-year-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-}
-
-@media (max-width: 768px) {
-  .heatmap-year-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-4);
 }
 
 .heatmap-year-month {
   background: var(--bg-card);
   border: 1px solid var(--border-light);
-  border-radius: 10px;
+  border-radius: var(--radius-xl);
   overflow: hidden;
-  transition: transform var(--transition-normal), box-shadow var(--transition-normal);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
 }
 
 .heatmap-year-month:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+  border-color: var(--border-medium);
+  box-shadow: var(--shadow-sm);
 }
 
 .heatmap-year-month-header {
-  padding: var(--space-3) var(--space-4);
-  background: var(--bg-tertiary);
-  border-bottom: 1px solid var(--border-light);
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-light);
 }
 
 .heatmap-year-month-header h4 {
   margin: 0;
-  font-size: 0.9rem;
+  font-size: 0.85rem;
   font-weight: 700;
   color: var(--text-primary);
-}
-
-.heatmap-year-month-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.heatmap-year-month-indicator {
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  flex-shrink: 0;
 }
 
 .heatmap-year-month-tss {
   font-size: 0.75rem;
   font-weight: 600;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
-.heatmap-year-acwr {
-  font-size: 0.65rem;
-  padding: 1px 6px;
-  border-radius: 4px;
-  font-weight: 600;
+.heatmap-year-month-tss.empty {
+  color: var(--text-muted);
+  font-weight: 400;
 }
 
 .heatmap-year-month-grid {
-  padding: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3);
   display: grid;
-  grid-template-columns: repeat(7, 16px);
-  gap: 2px;
-  justify-content: center;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  width: 100%;
+  max-width: 252px;
+  margin: 0 auto;
 }
 
 .heatmap-year-weekday-label {
-  width: 16px;
+  width: 100%;
   height: 16px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 0.55rem;
-  font-weight: 700;
-  color: var(--text-tertiary);
-}
-
-.heatmap-year-weekday-label:last-child,
-.heatmap-year-weekday-label:nth-child(6) {
-  color: var(--color-warning);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--text-secondary);
 }
 
 .heatmap-year-cell {
-  width: 16px;
-  height: 16px;
-  border-radius: 3px;
+  width: 100%;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: var(--heatmap-0);
   cursor: pointer;
+  font: inherit;
+  -webkit-appearance: none;
+  appearance: none;
   transition: transform var(--transition-fast), box-shadow var(--transition-fast);
 }
 
+.heatmap-year-cell.has-activity {
+  cursor: pointer;
+}
+
 .heatmap-year-cell:hover {
-  transform: scale(1.3);
-  z-index: 5;
+  transform: scale(1.2);
+  box-shadow: var(--shadow-sm);
+  z-index: 2;
 }
 
 .heatmap-year-cell.today {
-  animation: heatmap-pulse 2s infinite;
-  border: 2px solid var(--color-primary);
   box-shadow: 0 0 0 2px var(--color-primary);
 }
 
 .heatmap-year-cell.empty {
   background: transparent;
-}
-
-.heatmap-year-month > div:last-child {
-  padding: var(--space-2) var(--space-3);
-  background: var(--bg-tertiary);
-  border-top: 1px solid var(--border-light);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.7rem;
+  pointer-events: none;
 }
 
 .heatmap-year-today-ring {
   width: 100%;
   height: 100%;
   border: 2px solid var(--color-primary);
-  border-radius: 3px;
+  border-radius: 4px;
   box-sizing: border-box;
   pointer-events: none;
+}
+
+.heatmap-year-month-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-top: 1px solid var(--border-light);
+  font-size: 0.66rem;
+  color: var(--text-tertiary);
+}
+
+.heatmap-year-acwr {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-full);
+  font-size: 0.62rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.heatmap-year-acwr-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
 }
 
 /* ============ DETAIL PANEL ============ */
 .heatmap-detail-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.4);
+  background: var(--color-bg-overlay, rgba(15, 23, 42, 0.45));
+  backdrop-filter: blur(2px);
   z-index: 999;
   display: flex;
   align-items: center;
@@ -781,9 +782,10 @@
 
 .heatmap-detail-panel {
   background: var(--bg-card);
-  border-radius: 16px;
-  box-shadow: 0 24px 48px rgba(0,0,0,0.15);
-  max-width: 480px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-xl);
+  max-width: 560px;
   width: 100%;
   max-height: 90vh;
   overflow: hidden;
@@ -795,7 +797,7 @@
 @keyframes heatmap-slide-up {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(16px);
   }
   to {
     opacity: 1;
@@ -806,136 +808,179 @@
 .heatmap-detail-header {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: var(--space-3);
   padding: var(--space-4) var(--space-5);
   border-bottom: 1px solid var(--border-light);
-  background: linear-gradient(135deg, var(--color-primary), var(--color-warning));
-  color: white;
-  border-radius: 16px 16px 0 0;
 }
 
 .heatmap-detail-header h3 {
-  margin: 0 0 4px;
-  font-size: 1.1rem;
+  margin: 0 0 3px;
+  font-size: 1.05rem;
   font-weight: 700;
+  color: var(--text-primary);
+  text-transform: capitalize;
 }
 
 .heatmap-detail-meta {
   display: flex;
-  gap: var(--space-3);
-  font-size: 0.8rem;
-  opacity: 0.9;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  font-size: 0.72rem;
+  color: var(--text-tertiary);
+}
+
+.heatmap-live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-success-light);
+  color: var(--color-success);
+  font-size: 0.62rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .heatmap-detail-close {
-  background: rgba(255,255,255,0.2);
-  border: none;
-  border-radius: 8px;
-  width: 36px;
-  height: 36px;
-  color: white;
-  cursor: pointer;
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 1.2rem;
-  transition: background var(--transition-fast);
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
+  background: var(--bg-card);
+  color: var(--text-tertiary);
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  transition: background var(--transition-fast), color var(--transition-fast);
 }
 
 .heatmap-detail-close:hover {
-  background: rgba(255,255,255,0.3);
+  background: var(--bg-hover);
+  color: var(--text-primary);
 }
 
 .heatmap-detail-body {
   padding: var(--space-5);
   overflow-y: auto;
   flex: 1;
-  max-height: 60vh;
 }
 
 .heatmap-detail-metrics {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: var(--space-3);
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-4);
 }
 
 .heatmap-metric-card {
-  border-radius: 12px;
-  padding: var(--space-4);
-  color: white;
-  text-align: center;
+  border-radius: var(--radius-xl);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid transparent;
+}
+
+.heatmap-metric-card.tss {
+  background: rgba(16, 185, 129, 0.09);
+  border-color: rgba(16, 185, 129, 0.22);
+}
+
+.heatmap-metric-card.duration {
+  background: rgba(59, 130, 246, 0.09);
+  border-color: rgba(59, 130, 246, 0.22);
+}
+
+.heatmap-metric-card.count {
+  background: rgba(245, 158, 11, 0.1);
+  border-color: rgba(245, 158, 11, 0.24);
 }
 
 .heatmap-metric-label {
-  font-size: 0.7rem;
+  font-size: 0.62rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
-  opacity: 0.8;
+  letter-spacing: 0.08em;
+  color: var(--text-tertiary);
   margin-bottom: 4px;
 }
 
 .heatmap-metric-value {
-  font-size: 2rem;
-  font-weight: 800;
-  line-height: 1;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
 }
 
 .heatmap-metric-unit {
-  font-size: 0.7rem;
-  opacity: 0.8;
+  font-size: 0.66rem;
+  color: var(--text-tertiary);
   margin-top: 2px;
 }
 
 /* ACWR card */
 .heatmap-acwr-card {
-  border-radius: 12px;
-  padding: var(--space-4);
-  margin-bottom: var(--space-5);
   display: flex;
   align-items: center;
   gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid transparent;
+  border-radius: var(--radius-xl);
+  margin-bottom: var(--space-4);
 }
 
 .heatmap-acwr-info {
   flex: 1;
+  min-width: 0;
 }
 
 .heatmap-acwr-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin-bottom: var(--space-2);
-}
-
-.heatmap-acwr-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
+  margin-bottom: 4px;
 }
 
 .heatmap-acwr-value {
   font-size: 0.85rem;
   font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .heatmap-acwr-status {
-  font-size: 0.7rem;
-  padding: 2px 8px;
-  border-radius: 10px;
+  padding: 1px 8px;
+  border-radius: var(--radius-full);
+  font-size: 0.62rem;
+  font-weight: 700;
   text-transform: uppercase;
+  letter-spacing: 0.04em;
 }
 
 .heatmap-acwr-loads {
   display: flex;
-  gap: var(--space-5);
-  font-size: 0.75rem;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  font-size: 0.72rem;
   color: var(--text-tertiary);
 }
 
+.heatmap-acwr-loads strong {
+  color: var(--text-secondary);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .heatmap-acwr-ring {
-  width: 60px;
-  height: 60px;
+  flex-shrink: 0;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   display: flex;
   align-items: center;
@@ -943,8 +988,8 @@
 }
 
 .heatmap-acwr-ring-inner {
-  width: 70%;
-  height: 70%;
+  width: 74%;
+  height: 74%;
   border-radius: 50%;
   background: var(--bg-card);
   display: flex;
@@ -953,75 +998,74 @@
 }
 
 .heatmap-acwr-ring-inner span {
-  font-size: 1.1rem;
+  font-size: 0.8rem;
   font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Zone Distribution */
+/* Zone distribution */
 .heatmap-zone-distribution {
-  margin-bottom: var(--space-5);
+  margin-bottom: var(--space-4);
 }
 
-.heatmap-zone-distribution h4 {
-  margin: 0 0 var(--space-3);
-  font-size: 0.85rem;
+.heatmap-zone-distribution h4,
+.heatmap-activity-list h4 {
+  margin: 0 0 var(--space-2);
+  font-size: 0.7rem;
   font-weight: 700;
-  color: var(--text-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-tertiary);
 }
 
 .heatmap-zone-bars {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: 6px;
 }
 
 .heatmap-zone-bar-row {
   display: flex;
   align-items: center;
-  gap: var(--space-3);
+  gap: var(--space-2);
 }
 
 .heatmap-zone-color {
-  width: 12px;
-  height: 12px;
+  width: 10px;
+  height: 10px;
   border-radius: 3px;
+  flex-shrink: 0;
 }
 
 .heatmap-zone-name {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--text-primary);
-  min-width: 70px;
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  min-width: 150px;
 }
 
 .heatmap-zone-bar-track {
   flex: 1;
-  height: 8px;
+  height: 6px;
   background: var(--bg-tertiary);
-  border-radius: 4px;
+  border-radius: var(--radius-full);
   overflow: hidden;
 }
 
 .heatmap-zone-bar-fill {
   height: 100%;
-  border-radius: 4px;
+  border-radius: var(--radius-full);
 }
 
 .heatmap-zone-count {
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   color: var(--text-muted);
-  min-width: 40px;
+  min-width: 52px;
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
-/* Activity List */
-.heatmap-activity-list h4 {
-  margin: 0 0 var(--space-3);
-  font-size: 0.85rem;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
+/* Activity list */
 .heatmap-activity-items {
   display: flex;
   flex-direction: column;
@@ -1032,15 +1076,14 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
+  padding: var(--space-2) var(--space-3);
   background: var(--bg-tertiary);
-  border-radius: 8px;
-  border: 1px solid var(--border-light);
+  border-radius: var(--radius-lg);
 }
 
 .heatmap-activity-type {
-  width: 10px;
-  height: 10px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
   flex-shrink: 0;
 }
@@ -1052,7 +1095,7 @@
 
 .heatmap-activity-name {
   font-weight: 600;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   color: var(--text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -1060,103 +1103,150 @@
 }
 
 .heatmap-activity-details {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   color: var(--text-tertiary);
   display: flex;
-  gap: var(--space-3);
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-variant-numeric: tabular-nums;
 }
 
-/* YEAR VIEW ADDITIONAL */
-.heatmap-year-month-footer {
-  padding: var(--space-2) var(--space-3);
-  background: var(--bg-tertiary);
-  border-top: 1px solid var(--border-light);
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 0.7rem;
-}
-
-.heatmap-year-month-footer span {
-  color: var(--text-tertiary);
-}
-
-/* RESPONSIVE */
-@media (max-width: 1024px) {
-  .heatmap-year-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
-  
+/* ============ RESPONSIVE ============ */
+@media (max-width: 1200px) {
+  .heatmap-weekday-header,
   .heatmap-week-row {
-    grid-template-columns: 35px repeat(7, 24px) 50px;
+    grid-template-columns: 76px repeat(7, minmax(36px, 1fr)) 190px;
+    gap: 6px;
   }
-  
-  .heatmap-weekday-header {
-    grid-template-columns: 35px repeat(7, 24px) 50px;
+
+  .heatmap-cell {
+    height: 52px;
+  }
+
+  .heatmap-year-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 900px) {
+  .heatmap-weekday-header,
+  .heatmap-week-row {
+    grid-template-columns: 64px repeat(7, minmax(32px, 1fr));
+  }
+
+  .heatmap-weekly-header {
+    display: none;
+  }
+
+  .heatmap-weekly-summary {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-4);
+    padding: 4px var(--space-1) 0;
+  }
+
+  .heatmap-weekly-empty {
+    display: none;
+  }
+
+  .heatmap-year-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .heatmap-zone-name {
+    min-width: 110px;
+  }
+}
+
+@media (max-width: 640px) {
   .heatmap-header-bar {
     flex-direction: column;
     align-items: flex-start;
   }
-  
-  .heatmap-year-grid {
-    grid-template-columns: repeat(2, 1fr);
+
+  .heatmap-controls {
+    width: 100%;
+    justify-content: space-between;
   }
-  
+
+  .heatmap-weekday-header,
   .heatmap-week-row {
-    grid-template-columns: 30px repeat(7, 20px) 45px;
+    grid-template-columns: 44px repeat(7, minmax(28px, 1fr));
+    gap: 4px;
   }
-  
-  .heatmap-weekday-header {
-    grid-template-columns: 30px repeat(7, 20px) 45px;
+
+  .heatmap-week-date-range {
+    display: none;
   }
-  
+
+  .heatmap-cell {
+    height: 46px;
+    border-radius: 8px;
+  }
+
+  .heatmap-day-number {
+    top: 5px;
+    left: 6px;
+    font-size: 0.62rem;
+  }
+
+  .heatmap-tss-value {
+    right: 6px;
+    bottom: 6px;
+    font-size: 0.7rem;
+  }
+
+  .heatmap-year-grid {
+    grid-template-columns: 1fr;
+  }
+
   .heatmap-detail-metrics {
     grid-template-columns: 1fr;
   }
-}
 
-@media (max-width: 600px) {
-  .heatmap-week-row {
-    grid-template-columns: 25px repeat(7, 18px) 40px;
-  }
-  
-  .heatmap-weekday-header {
-    grid-template-columns: 25px repeat(7, 18px) 40px;
-  }
-  
-  .heatmap-cell,
-  .heatmap-year-cell {
-    width: 18px !important;
-    height: 18px !important;
-    font-size: 0.55rem !important;
-  }
-  
   .heatmap-detail-panel {
     max-width: 100%;
-    margin: var(--space-2);
+  }
+
+  .heatmap-zone-name {
+    min-width: 90px;
   }
 }
 
-/* FOCUS STYLES */
+/* ============ ACCESSIBILITY ============ */
 .heatmap-cell:focus-visible,
 .heatmap-year-cell:focus-visible,
 .heatmap-view-btn:focus-visible,
-.heatmap-select:focus-visible {
+.heatmap-select:focus-visible,
+.heatmap-detail-close:focus-visible {
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
 
-/* PRINT STYLES */
+@media (prefers-reduced-motion: reduce) {
+  .heatmap-cell,
+  .heatmap-year-cell,
+  .heatmap-view-btn,
+  .heatmap-detail-panel {
+    transition: none;
+    animation: none;
+  }
+
+  .heatmap-cell.has-activity:hover,
+  .heatmap-year-cell:hover {
+    transform: none;
+  }
+}
+
+/* ============ PRINT ============ */
 @media print {
   .heatmap-controls,
   .heatmap-detail-overlay {
     display: none !important;
   }
-  
+
   .heatmap-cell,
   .heatmap-year-cell {
     -webkit-print-color-adjust: exact;

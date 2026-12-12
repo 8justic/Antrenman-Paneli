@@ -1,6 +1,6 @@
 {
   "name": "fitness-dashboard",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "productName": "Antrenman Paneli",
   "description": "Intervals.icu antrenman ve toparlanma paneli",
   "author": "Fitness Dashboard",
@@ -56,6 +56,7 @@
     "electron": "^45.2.2",
     "electron-builder": "^26.18.0",
     "playwright": "^1.56.1",
+    "terser": "^5.51.4",
     "vite": "^5.0.8",
     "vite-plugin-pwa": "^2.0.0"
   },

@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('desktopApp', {
     sync: () => ipcRenderer.invoke('auth:sync'),
     getActivities: () => ipcRenderer.invoke('auth:get-activities'),
     getWellness: () => ipcRenderer.invoke('auth:get-wellness'),
+    isConnected: (providerName) => ipcRenderer.invoke('auth:is-connected', providerName),
+    getShoes: () => ipcRenderer.invoke('auth:get-shoes'),
     getInfo: () => ipcRenderer.invoke('auth:get-info'),
   }
 })

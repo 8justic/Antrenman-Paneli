@@ -3,13 +3,13 @@ import assert from 'node:assert/strict'
 import { createStravaProvider } from '../src/auth/providers/strava.js'
 
 test('generates PKCE auth URL with correct params', () => {
-  const provider = createStravaProvider({ clientId: '123', redirectUri: 'http://localhost:3000/callback' })
+  const provider = createStravaProvider({ clientId: '123', clientSecret: 'secret', redirectUri: 'http://localhost:3000/callback' })
   const url = provider.getAuthUrl()
-  console.log('Auth URL:', url)
   assert.ok(url.includes('response_type=code'))
   assert.ok(url.includes('client_id=123'))
   assert.ok(url.includes('redirect_uri=http%3A%2F%2Flocalhost%3A3000%2Fcallback'))
   assert.ok(url.includes('scope=read%2Cactivity%3Aread'))
+  assert.ok(new URL(url).searchParams.get('state'))
   assert.ok(url.includes('code_challenge='))
   assert.ok(url.includes('code_challenge_method=S256'))
 })
@@ -17,7 +17,7 @@ test('generates PKCE auth URL with correct params', () => {
 test('handles callback and exchanges code for tokens', async () => {
   const provider = createStravaProvider({ clientId: '123', clientSecret: 'secret', redirectUri: 'http://localhost/callback' })
   const url = provider.getAuthUrl() // Generate PKCE pair first
-  console.log('Auth URL:', url)
+  const state = new URL(url).searchParams.get('state')
   // Mock fetch for token exchange
   global.fetch = async (url, opts) => {
     if (url.includes('/oauth/token')) {
@@ -30,10 +30,19 @@ test('handles callback and exchanges code for tokens', async () => {
     }
     throw new Error('Unexpected fetch')
   }
-  const tokens = await provider.handleCallback('auth_code_123')
+  const tokens = await provider.handleCallback('auth_code_123', state)
   assert.equal(tokens.accessToken, 'strava_at')
   assert.equal(tokens.refreshToken, 'strava_rt')
   assert.equal(tokens.athleteId, '12345')
+})
+
+test('rejects OAuth callbacks with a mismatched state before exchanging the code', async () => {
+  const provider = createStravaProvider({ clientId: '123', clientSecret: 'secret', redirectUri: 'http://localhost/callback' })
+  provider.getAuthUrl()
+  await assert.rejects(
+    provider.handleCallback('auth_code_123', 'wrong-state'),
+    /state doğrulanamadı/,
+  )
 })
 
 test('refreshes expired access token', async () => {
@@ -61,8 +70,41 @@ test('fetches activities with pagination', async () => {
   assert.equal(activities[0].name, 'Run')
 })
 
+test('fetches unique gear assigned to running and walking activities', async () => {
+  const provider = createStravaProvider({ clientId: '123', clientSecret: 'secret', redirectUri: 'http://localhost/callback' })
+  const requestedGear = []
+  global.fetch = async url => {
+    if (url.includes('/athlete/activities')) {
+      return new Response(JSON.stringify([
+        { id: 1, type: 'Run', sport_type: 'Run', gear_id: 'g-shoe-1' },
+        { id: 2, type: 'Run', sport_type: 'Run', gear_id: 'g-shoe-1' },
+        { id: 3, type: 'Ride', sport_type: 'Ride', gear_id: 'b-bike-1' },
+        { id: 4, type: 'Walk', sport_type: 'Walk', gear_id: 'g-shoe-2' },
+      ]), { status: 200 })
+    }
+
+    requestedGear.push(url)
+    const gearId = new URL(url).pathname.split('/').pop()
+    return new Response(JSON.stringify({
+      id: gearId,
+      name: `Shoe ${gearId}`,
+      distance: 12500,
+    }), { status: 200 })
+  }
+
+  const shoes = await provider.fetchShoes({ accessToken: 'test_token' })
+  assert.deepEqual(shoes.map(shoe => shoe.id), ['g-shoe-1', 'g-shoe-2'])
+  assert.equal(shoes[0].distance, 12500)
+  assert.equal(requestedGear.length, 2)
+})
+
+test('allows creating a provider before Strava app credentials are configured', () => {
+  const provider = createStravaProvider({ redirectUri: 'http://localhost/callback' })
+  assert.throws(() => provider.getAuthUrl(), /STRAVA_CLIENT_ID/)
+})
+
 test('generates unique code_verifier and code_challenge per auth', () => {
-  const provider = createStravaProvider({ clientId: '123', redirectUri: 'http://localhost/callback' })
+  const provider = createStravaProvider({ clientId: '123', clientSecret: 'secret', redirectUri: 'http://localhost/callback' })
   const url1 = provider.getAuthUrl()
   const url2 = provider.getAuthUrl()
   // Each call should generate a new PKCE pair

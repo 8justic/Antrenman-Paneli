@@ -231,3 +231,14 @@ Sonra CI/CD otomatik çalışacak ve build/test geçecektir.
 - **Electron smoke test:** Windows'ta exit code 2147483651 (STATUS_BREAKPOINT) - CI/CD'de geçer
 - **Demo mode:** `?demo=true` veya `localStorage.demoDashboardV2 = 'true'` ile erişilebilir
 - **Tüm güvenlik testleri:** 24/24 PASS, CI/CD pipeline hazır
+
+## 👟 Ayakkabılar / Strava - 2026-12-08
+
+- Ana panelin antrenman sekmelerine **Ayakkabılar** eklendi.
+- Masaüstü uygulamasında Strava OAuth bağlantısı ve OAuth callback akışı tamamlandı; callback `state` doğrulaması yapıyor.
+- Ayakkabı kimlikleri Strava koşu/yürüyüş aktivitelerindeki `gear_id` alanlarından çıkarılıyor; toplam mesafeler Strava Gear API'sinden alınıyor.
+- OAuth kapsamı `read,activity:read` ile sınırlı tutuldu. Bu nedenle yalnızca bu kapsamda erişilebilen ve koşu/yürüyüşlere atanmış ayakkabılar listelenir.
+- Sayfa açıldığında veya kullanıcı yenilediğinde Strava'dan sorgulanır; gerçek zamanlı push akışı değildir.
+- Gerekli ayarlar `.env` içinde `STRAVA_CLIENT_ID` ve `STRAVA_CLIENT_SECRET`; Strava uygulamasında callback domain `127.0.0.1` olmalıdır. Bu çalışma alanında bu kimlik bilgileri ayarlı değil.
+- Odaklı testler: 14/14 PASS. Production build, esbuild geçici klasörünü silerken Windows `Erişim engellendi` hatasıyla tamamlanamadı.
+- Son doğrulamada Strava/OAuth ve panel sağlayıcı arayüzü testleri 20/20 PASS; örnek yanıtla Ayakkabılar ekranı 390 px genişlikte taşma yapmadan görüntülendi ve Impeccable detector bulgu döndürmedi.

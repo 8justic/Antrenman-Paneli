@@ -86,6 +86,10 @@ export default defineConfig({
     }
   },
   build: {
+    // esbuild'ın Windows'ta geçici dosya silme hatasını (EPERM) aşmak için
+    // transpile adımını atlıyoruz; minify için terser kullanıyoruz.
+    target: 'esnext',
+    minify: 'terser',
     chunkSizeWarningLimit: 1000,
     // Force include ActivityHeatmap to prevent tree-shaking
     modulePreload: {
@@ -95,11 +99,11 @@ export default defineConfig({
   optimizeDeps: {
     include: ['prop-types'],
   },
-  // Workaround for Windows esbuild temp file access denied issue
-  // https://github.com/vitejs/vite/issues/11204
-  // https://github.com/evanw/esbuild/issues/2046
+  // Windows'ta esbuild'ın geçici dosya temizliği OneDrive/antivirus
+  // tarafından kilitlenebiliyor. Bu yüzden yukarıdaki build bölümünde
+  // target: 'esnext' ve minify: 'terser' kullanılıyor.
   esbuild: {
-    // Don't clean temp files on Windows - OneDrive/antivirus can lock them
+    // Windows dışında console/debugger ifadelerini kaldır.
     drop: process.platform === 'win32' ? [] : ['console', 'debugger'],
   },
 });

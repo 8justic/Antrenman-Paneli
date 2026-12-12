@@ -11,6 +11,7 @@ export function startDashboardServer({
   rateLimitWindowMs = 60000,
   rateLimitMax = 240,
   verifyCredentials,
+  onStravaCallback,
   logger = console,
   port = 0,
   host = '127.0.0.1',
@@ -25,6 +26,7 @@ export function startDashboardServer({
     rateLimitWindowMs,
     rateLimitMax,
     verifyCredentials,
+    onStravaCallback,
     logger,
   })
 

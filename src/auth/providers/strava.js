@@ -4,8 +4,8 @@ const STRAVA_AUTH_URL = 'https://www.strava.com/oauth/authorize'
 const STRAVA_TOKEN_URL = 'https://www.strava.com/oauth/token'
 const STRAVA_API_BASE = 'https://www.strava.com/api/v3'
 
-// MVP scope - activity:read_all requires featured app approval
 const DEFAULT_SCOPE = 'read,activity:read'
+const RUNNING_SPORT_TYPES = new Set(['Run', 'TrailRun', 'VirtualRun', 'Walk', 'Hike'])
 
 function generateCodeVerifier() {
   // 43-128 characters, URL-safe base64
@@ -19,22 +19,29 @@ function generateCodeChallenge(verifier) {
 }
 
 export function createStravaProvider({ clientId, clientSecret, redirectUri, store } = {}) {
-  if (!clientId || !redirectUri) {
-    throw new TypeError('clientId and redirectUri are required')
+  if (!redirectUri) {
+    throw new TypeError('redirectUri is required')
   }
 
   let codeVerifier = null
   let codeChallenge = null
+  let oauthState = null
 
   function getAuthUrl() {
+    if (!clientId || !clientSecret) {
+      throw new Error('Strava bağlantısı için STRAVA_CLIENT_ID ve STRAVA_CLIENT_SECRET ayarlanmalı.')
+    }
+
     codeVerifier = generateCodeVerifier()
     codeChallenge = generateCodeChallenge(codeVerifier)
+    oauthState = crypto.randomBytes(32).toString('base64url')
 
     const params = new URLSearchParams({
       client_id: String(clientId),
       redirect_uri: redirectUri,
       response_type: 'code',
       scope: DEFAULT_SCOPE,
+      state: oauthState,
       code_challenge: codeChallenge,
       code_challenge_method: 'S256',
       approval_prompt: 'auto',
@@ -43,16 +50,26 @@ export function createStravaProvider({ clientId, clientSecret, redirectUri, stor
     return `${STRAVA_AUTH_URL}?${params.toString()}`
   }
 
-  async function handleCallback(code) {
+  async function handleCallback(code, state) {
     if (!code) throw new Error('Authorization code is required')
-    if (!codeVerifier) throw new Error('PKCE verifier not found. Start auth flow first.')
+    if (!clientId || !clientSecret) {
+      throw new Error('Strava bağlantısı için STRAVA_CLIENT_ID ve STRAVA_CLIENT_SECRET ayarlanmalı.')
+    }
+    if (!codeVerifier || !oauthState || state !== oauthState) {
+      throw new Error('Strava OAuth state doğrulanamadı. Bağlantıyı yeniden başlatın.')
+    }
+
+    const verifier = codeVerifier
+    codeVerifier = null
+    codeChallenge = null
+    oauthState = null
 
     const params = new URLSearchParams({
       client_id: String(clientId),
       client_secret: String(clientSecret || ''),
       code,
       grant_type: 'authorization_code',
-      code_verifier: codeVerifier,
+      code_verifier: verifier,
     })
 
     const response = await fetch(STRAVA_TOKEN_URL, {
@@ -160,12 +177,37 @@ export function createStravaProvider({ clientId, clientSecret, redirectUri, stor
     return normalizeStravaActivity(await fetchWithAuth(`/activities/${id}`, accessToken))
   }
 
+  async function fetchShoes(credentials = {}) {
+    if (!credentials.accessToken) throw new Error('Strava access token is required')
+
+    const activities = await fetchActivities(credentials)
+    const gearIds = [...new Set(
+      activities
+        .filter(activity => RUNNING_SPORT_TYPES.has(
+          activity._strava?.sport_type || activity._strava?.type,
+        ))
+        .map(activity => activity._strava?.gear_id)
+        .filter(gearId => typeof gearId === 'string' && gearId.length > 0),
+    )]
+
+    const shoes = await Promise.all(
+      gearIds.map(gearId => fetchWithAuth(`/gear/${encodeURIComponent(gearId)}`, credentials.accessToken)),
+    )
+
+    return shoes.map(gear => ({
+      id: String(gear.id),
+      name: String(gear.name || '').trim() || 'İsimsiz ayakkabı',
+      distance: Number.isFinite(Number(gear.distance)) ? Number(gear.distance) : 0,
+    }))
+  }
+
   return {
     getAuthUrl,
     handleCallback,
     refreshToken,
     fetchActivities,
     fetchActivity,
+    fetchShoes,
     // Expose for testing
     _generateCodeVerifier: generateCodeVerifier,
     _generateCodeChallenge: generateCodeChallenge,

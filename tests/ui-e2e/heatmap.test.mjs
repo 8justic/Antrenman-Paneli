@@ -44,63 +44,53 @@ test('ısı haritası ay ızgarası ve hücrelerle render edilir', async () => {
   }
 })
 
-test('görünüm modu geçişleri (ay/yıl/hafta) çalışır', async () => {
+test('görünüm modu geçişleri (takvim/yıl) çalışır', async () => {
   const session = await createSession()
   try {
     await openHeatmap(session)
 
     const buttons = session.page.locator('.heatmap-view-btn')
     const count = await buttons.count()
-    assert.ok(count >= 3, `görünüm buton sayısı: ${count}`)
+    assert.ok(count >= 2, `görünüm buton sayısı: ${count}`)
 
     // Yıl görünümü
-    await session.page.locator('.heatmap-view-btn', { hasText: /Yıl|year/i }).click()
+    await session.page.locator('.heatmap-view-btn', { hasText: /Yıl/i }).click()
     await wait(400)
     assert.ok(await session.page.locator('.heatmap-year-grid').count() >= 1, 'yıl ızgarası beklenir')
     const yearCells = await session.page.locator('.heatmap-year-cell').count()
     assert.ok(yearCells >= 300, `yıl hücre sayısı: ${yearCells}`)
 
-    // Hafta görünümü
-    await session.page.locator('.heatmap-view-btn', { hasText: /Hafta|week/i }).click()
+    // Takvim görünümüne dön
+    await session.page.locator('.heatmap-view-btn', { hasText: /Takvim|Ay/i }).first().click()
     await wait(300)
-    assert.ok(await session.page.locator('.heatmap-month-view, .heatmap-year-view, .heatmap-week-view').count() >= 0)
-
-    // Ay görünümüne dön
-    await session.page.locator('.heatmap-view-btn', { hasText: /Ay|month/i }).first().click()
-    await wait(300)
-    assert.ok(await session.page.locator('.heatmap-month-view').count() >= 1, 'ay görünümüne dönülmeli')
+    assert.ok(await session.page.locator('.heatmap-month-view').count() >= 1, 'takvim görünümüne dönülmeli')
   } finally {
     await session.close()
   }
 })
 
-test('dashboard metrik ve yıl seçicileri ısı haritasını bozmaz', async () => {
+test('ay seçici ısı haritasını bozmaz', async () => {
   const session = await createSession()
   try {
     await openHeatmap(session)
 
-    const selects = session.page.locator('.card-header .form-select')
-    assert.ok((await selects.count()) >= 2, 'metrik/yıl seçicileri beklenir')
+    const monthSelect = session.page.locator('.heatmap-select')
+    assert.equal(await monthSelect.count(), 1, 'ay seçici beklenir')
+    const options = await monthSelect.locator('option').allTextContents()
+    assert.equal(options.length, 12, `ay seçenekleri: ${options.length}`)
 
-    const options = await selects.nth(0).locator('option').allTextContents()
-    assert.match(options.join('|'), /TSS/)
-    assert.match(options.join('|'), /Süre/)
-    assert.match(options.join('|'), /Sayı?sı|Sayısı/)
-
-    for (const value of ['duration', 'count', 'tss']) {
-      await selects.nth(0).selectOption(value)
-      await wait(250)
-      assert.ok(await session.page.locator('.activity-heatmap').count() >= 1)
-    }
-
-    // Yıl seçici: bu yıl ve önceki yıl
-    const yearOptions = await selects.nth(1).locator('option').allTextContents()
-    const currentYear = String(new Date().getFullYear())
-    assert.ok(yearOptions.includes(currentYear), `yıl seçenekleri: ${yearOptions.join(',')}`)
-    const previousYear = String(new Date().getFullYear() - 1)
-    await selects.nth(1).selectOption(previousYear)
+    const currentMonth = String(new Date().getMonth())
+    const otherMonth = String((new Date().getMonth() + 1) % 12)
+    await monthSelect.selectOption(otherMonth)
     await wait(300)
-    assert.ok(await session.page.locator('.activity-heatmap').count() >= 1)
+    assert.ok(await session.page.locator('.heatmap-weeks-grid').count() >= 1)
+
+    await monthSelect.selectOption('0')
+    await wait(300)
+    const cells = await session.page.locator('.heatmap-cell').count()
+    assert.ok(cells >= 28, `hücre sayısı: ${cells}`)
+
+    await monthSelect.selectOption(currentMonth)
   } finally {
     await session.close()
   }
@@ -111,17 +101,15 @@ test('gün hücresine tıklayınca aktivite detayı görünür', async () => {
   try {
     await openHeatmap(session)
 
-    // Aktif bir hücre bul
-    const activeCell = session.page.locator('.heatmap-cell.has-activity').first()
+    // Aktif bir hücre bul (komşu ayın soluk hücreleri tıklanamaz)
+    const activeCell = session.page.locator('.heatmap-cell.has-activity:not(.other-month)').first()
     assert.ok((await activeCell.count()) >= 1, 'aktif hücre bulunamadı')
 
     await activeCell.click({ force: true })
-    await wait(400)
+    await session.page.waitForSelector('.heatmap-detail-panel', { timeout: 5000 })
 
-    // Detay: ya heatmap detail overlay ya dashboard gün paneli
-    const hasDetailPanel = await session.page.locator('.heatmap-detail-panel').count()
-    const hasDayPanel = await session.page.locator('.card-body .mt-4, .card-body .p-4').count()
-    assert.ok(hasDetailPanel > 0 || hasDayPanel > 0, 'gün detay paneli beklenir')
+    const detailText = await session.page.locator('.heatmap-detail-body').innerText()
+    assert.ok(!detailText.includes('NaN'), 'detay panelinde NaN olmamalı')
   } finally {
     await session.close()
   }
