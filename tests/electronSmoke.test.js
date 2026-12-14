@@ -6,7 +6,16 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import { once } from 'node:events'
 
-test('electron --smoke-test exits 0 with healthy server', async () => {
+// Bu smoke testi cmd.exe ve .cmd uzantısı kullandığı için yalnızca Windows'ta çalışır.
+// Electron 45, ASCII dışı bir yoldan çalıştırıldığında ICU verisini yükleyemeyip
+// STATUS_BREAKPOINT (2147483651) ile çöküyor; bu yüzden yalnızca ASCII yolda koşar.
+const canRunSmoke =
+  process.platform === 'win32' && !/[^\x00-\x7F]/.test(process.cwd())
+const smokeSkipReason = canRunSmoke
+  ? false
+  : 'Windows ve ASCII bir çalışma yolu gerekli (Electron ICU yolu kısıtı)'
+
+test('electron --smoke-test exits 0 with healthy server', { skip: smokeSkipReason }, async () => {
   const testDataDir = await fs.mkdtemp(path.join(os.tmpdir(), 'fitness-smoke-'))
   
   // Use electron binary, not Node.js

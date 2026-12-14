@@ -19,10 +19,11 @@ test('getCoachAdvice defaults to default pool for unknown activity type', async 
 
 test('getCoachAdvice returns running advice for running type', async () => {
     const res = await getCoachAdvice({ activityType: 'running' })
+    const message = res.message.toLocaleLowerCase('tr-TR')
     assert.ok(
-        res.message.includes('%10') ||
-        res.message.includes('dinlenme') ||
-        res.message.includes('ısınma')
+        message.includes('%10') ||
+        message.includes('dinlenme') ||
+        message.includes('ısınma')
     )
 })
 
