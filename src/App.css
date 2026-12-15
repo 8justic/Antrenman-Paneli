@@ -113,18 +113,28 @@
 }
 
 /* Telefonda butonlar alta sarıp başlığı uzatmaz: tek satır, kendi içinde kayar. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .header-actions {
     flex-wrap: nowrap;
     min-width: 0;
     max-width: 100%;
     overflow-x: auto;
     overscroll-behavior-x: contain;
-    scrollbar-width: none;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-default) transparent;
   }
 
   .header-actions::-webkit-scrollbar {
-    display: none;
+    height: 3px;
+  }
+
+  .header-actions::-webkit-scrollbar-thumb {
+    background: var(--color-border-default);
+    border-radius: var(--radius-full);
+  }
+
+  .header-actions::-webkit-scrollbar-track {
+    background: transparent;
   }
 
   .header-actions > * {
@@ -904,7 +914,7 @@ td .tag {
   padding-left: 0;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .tabs {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -938,22 +948,22 @@ td .tag {
     overflow-x: auto;
     overscroll-behavior-x: contain;
     scroll-snap-type: x proximity;
-    scrollbar-width: none;
+    /* Gizli çubuk, ekran dışında sekme kaldığını belli etmiyordu: ince çubuk. */
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-border-default) transparent;
   }
 
   .tab-group-items::-webkit-scrollbar {
-    display: none;
+    height: 3px;
   }
 
-  .tab-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-1);
-    flex: 0 0 auto;
-    min-height: 2.75rem;
-    scroll-snap-align: start;
-    padding-block: var(--space-2);
-    padding-inline: var(--space-3);
+  .tab-group-items::-webkit-scrollbar-thumb {
+    background: var(--color-border-default);
+    border-radius: var(--radius-full);
+  }
+
+  .tab-group-items::-webkit-scrollbar-track {
+    background: transparent;
   }
 
   /* Gruplar arasından yalnızca .tabs boşluğu sorumlu: üst üste binen
@@ -1003,6 +1013,20 @@ td .tag {
 
 .tab-btn.active:hover {
   background: var(--color-primary-light);
+}
+
+/* Mobil sekme düzeni: temel .tab-btn kuralından SONRA gelmeli, aksi hâlde
+   temel `padding` kısayolu bu bloğu ezer (aynı özgüllük, sonra gelen kazanır). */
+@media (max-width: 639px) {
+  .tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    flex: 0 0 auto;
+    min-height: var(--touch-target);
+    padding: var(--space-2) var(--space-3);
+    scroll-snap-align: start;
+  }
 }
 
 .shoe-view {
@@ -1182,7 +1206,7 @@ td .tag {
 
 .record-search input {
   width: 100%;
-  max-width: 24rem;
+  max-width: min(100%, 24rem);
   padding: var(--space-2) var(--space-3);
   font-size: var(--font-size-sm);
   color: var(--text-primary);
@@ -1209,7 +1233,7 @@ td .tag {
 }
 
 .record-details summary {
-  min-height: 2.25rem;
+  min-height: var(--touch-target);
   color: var(--text-secondary);
   font-size: var(--font-size-sm);
   cursor: pointer;
@@ -1265,10 +1289,18 @@ td .tag {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
   padding: var(--space-3);
   background: var(--color-bg-surface);
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
+}
+
+/* Kart içindeki form denetimleri ve uzun içerik kartı genişletemez. */
+.record-card select,
+.record-card input,
+.record-card textarea {
+  max-width: 100%;
 }
 
 .record-card-title {
@@ -1277,14 +1309,10 @@ td .tag {
   font-weight: var(--font-weight-semibold);
 }
 
-.record-card-subtitle {
-  color: var(--text-secondary);
-  font-size: var(--font-size-sm);
-}
-
 .record-card-fields {
   display: grid;
   gap: var(--space-1);
+  min-width: 0;
   margin: 0;
 }
 
@@ -1308,7 +1336,6 @@ td .tag {
 
 /* Uzun veya boşluksuz metin (ör. "8000lumberjackcurve") karttan taşmaz. */
 .record-card-title,
-.record-card-subtitle,
 .record-card-fields dd {
   overflow-wrap: anywhere;
 }
@@ -2342,7 +2369,7 @@ td .tag {
 }
 
 /* Telefonda yarış adı üç noktayla kesilmez; satıra kırılır. */
-@media (max-width: 640px) {
+@media (max-width: 639px) {
   .race-upcoming-body strong,
   .race-upcoming-body span {
     white-space: normal;
@@ -2526,7 +2553,6 @@ td .tag {
 
 .watch-signal {
   display: flex;
-  flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
   padding: var(--space-2);
@@ -2534,6 +2560,18 @@ td .tag {
   border: 1px solid var(--color-border-subtle);
   border-radius: var(--radius-md);
   transition: box-shadow var(--transition-fast), border-color var(--transition-fast);
+}
+
+/* Telefonda sinyal kartı dikey yığılır: başlık/değer/taban/detay/not yan yana
+   sığmıyor ve kart 3px taşıyordu. Masaüstü düzeni değişmez. */
+@media (max-width: 639px) {
+  .watch-signal {
+    flex-direction: column;
+  }
+
+  .watch-signal-heading {
+    width: 100%;
+  }
 }
 
 .watch-signal:hover { border-color: var(--color-border-default); box-shadow: var(--shadow-xs); }
@@ -2547,7 +2585,6 @@ td .tag {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
-  width: 100%;
   margin-bottom: var(--space-1);
 }
 

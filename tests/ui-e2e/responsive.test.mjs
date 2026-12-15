@@ -30,16 +30,21 @@ const ALL_TABS = [
   'Hava durumu',
 ]
 
-async function checkNoHorizontalOverflow(page, viewportName) {
+/**
+ * Belge taşması + kırpılmış metin (kaydırılabilir ata içinde olmayan).
+ * `label` yalnızca hata mesajlarında kullanılır.
+ */
+async function checkNoHorizontalOverflow(page, label) {
   const overflow = await page.evaluate(() => {
     const doc = document.documentElement
-    const limit = doc.clientWidth
     // Kırpılmış metin: kaydırılabilir ata içinde olmayan, taşan yaprak metin.
     const clipped = []
+    let inspected = 0
     for (const el of document.querySelectorAll('body *')) {
       if (el.children.length > 0) continue
       const text = (el.textContent || '').trim()
       if (!text) continue
+      inspected += 1
       if (el.scrollWidth <= el.clientWidth + 2) continue
       let parent = el.parentElement
       let insideScroller = false
@@ -57,10 +62,11 @@ async function checkNoHorizontalOverflow(page, viewportName) {
       scrollWidth: doc.scrollWidth,
       clientWidth: doc.clientWidth,
       clipped: clipped.slice(0, 5),
-      viewportName: limit,
+      clippedTotal: clipped.length,
+      inspected,
     }
   })
-  return overflow
+  return { ...overflow, label }
 }
 
 test('mobil görünümde sekme çubuğu ve kartlar düzgün sığar', async () => {
@@ -78,8 +84,9 @@ test('mobil görünümde sekme çubuğu ve kartlar düzgün sığar', async () =
     assert.ok(grid && grid.width > 200)
 
     const overflow = await checkNoHorizontalOverflow(session.page, 'mobil')
-    assert.ok(overflow.scrollWidth <= overflow.clientWidth + 4,
-      `yatay taşma: scroll=${overflow.scrollWidth} client=${overflow.clientWidth} enler=${JSON.stringify(overflow.widest)}`)
+    assert.ok(overflow.scrollWidth <= overflow.clientWidth + 2,
+      `yatay taşma: scroll=${overflow.scrollWidth} client=${overflow.clientWidth} kırpılan=${JSON.stringify(overflow.clipped)}`)
+    assert.deepEqual(overflow.clipped, [], `kırpılan metin: ${overflow.clipped.join(', ')}`)
   } finally {
     await session.close()
   }
@@ -209,9 +216,53 @@ test('mobilde kayıt listesi kart olarak basılır, tablo basılmaz', async () =
       assert.equal(await session.page.locator('.record-table table').count(), 0,
         `${label}: mobilde tablo render edilmemeli`)
       const overflow = await checkNoHorizontalOverflow(session.page, `mobil-${label}`)
-      assert.ok(overflow.scrollWidth <= overflow.clientWidth + 4,
+      assert.ok(overflow.scrollWidth <= overflow.clientWidth + 2,
         `${label}: yatay taşma scroll=${overflow.scrollWidth} client=${overflow.clientWidth}`)
+      assert.deepEqual(overflow.clipped, [], `${label}: kırpılan metin: ${overflow.clipped.join(', ')}`)
     }
+  } finally {
+    await session.close()
+  }
+})
+
+test('kart alanları etiketlidir: Fitness CTL/ATL/TSB, Wellness Dinlenik nabız', async () => {
+  const session = await createSession({ viewport: VIEWPORTS.mobil })
+  try {
+    await openDashboard(session.page)
+
+    // Fitness: ikinci sütun CTL etiketiyle görünmeli, etiketsiz sayı olmamalı
+    await clickTab(session.page, 'Fitness')
+    await session.page.waitForSelector('.record-card', { timeout: 20000 })
+    const fitnessText = await session.page.locator('.record-card').first().innerText()
+    for (const label of ['CTL', 'ATL', 'TSB']) {
+      assert.ok(fitnessText.includes(label), `Fitness kartında "${label}" etiketi yok: ${fitnessText.slice(0, 160)}`)
+    }
+    const fitnessLabels = await session.page.locator('.record-card').first()
+      .locator('.record-card-fields dt').allInnerTexts()
+    assert.deepEqual(fitnessLabels.map(t => t.trim()), ['CTL', 'ATL', 'TSB', 'VO₂max'],
+      `Fitness kartı alan etiketleri beklenmedik: ${fitnessLabels.join('|')}`)
+
+    // Wellness: Dinlenik nabız etiketi görünmeli
+    await clickTab(session.page, 'Wellness')
+    await session.page.waitForSelector('.record-card', { timeout: 20000 })
+    const wellnessText = await session.page.locator('.record-card').first().innerText()
+    assert.ok(wellnessText.includes('Dinlenik nabız'),
+      `Wellness kartında "Dinlenik nabız" etiketi yok: ${wellnessText.slice(0, 160)}`)
+
+    // Her görünür alan değerinin bir <dt> etiketi olmalı
+    const unlabeled = await session.page.evaluate(() => {
+      const gaps = []
+      for (const card of document.querySelectorAll('.record-card')) {
+        const dds = [...card.querySelectorAll('.record-card-fields dd')]
+        for (const dd of dds) {
+          const holder = dd.closest('.record-card-field')
+          const dt = holder?.querySelector('dt')
+          if (!dt || !dt.textContent.trim()) gaps.push(dd.textContent.trim().slice(0, 20))
+        }
+      }
+      return gaps.slice(0, 5)
+    })
+    assert.deepEqual(unlabeled, [], `etiketsiz alan değerleri: ${unlabeled.join(', ')}`)
   } finally {
     await session.close()
   }
@@ -250,16 +301,35 @@ test('kart modu uzun ada, eksik alana ve boş sonuca dayanır', async () => {
           .filter(el => el.scrollWidth > el.clientWidth + 2)
           .map(el => `${el.className} ${el.scrollWidth}>${el.clientWidth}`),
         pageOverflow: doc.scrollWidth - doc.clientWidth,
+        injected: targets.slice(0, 6).length,
       }
     })
+    assert.ok(tight.injected > 0, 'uzun metin testi hiçbir hedef bulamadı')
     assert.deepEqual(tight.clipped, [], 'kart metni kırpıldı/taştı')
-    assert.ok(tight.pageOverflow <= 4, `uzun metin belgeyi taşırdı: +${tight.pageOverflow}px`)
+    assert.ok(tight.pageOverflow <= 2, `uzun metin belgeyi taşırdı: +${tight.pageOverflow}px`)
 
-    // Eksik alan '—' olmalı, 'undefined'/'null' asla görünmemeli
-    const body = await session.page.locator('.record-card').nth(6).innerText()
-      .catch(() => '')
-    const anyCard = body || await session.page.locator('.record-card').first().innerText()
-    assert.ok(!/undefined|null/.test(anyCard), `kartta undefined/null var: ${anyCard.slice(0, 120)}`)
+    // Eksik alan '—' olmalı, 'undefined'/'null' asla görünmemeli.
+    // Etkinlik fixture'ında average_heartrate null olan kayıt var mı bakılmaksızın
+    // tüm kartlar taranır; boş değer '—' basmalı.
+    const bodies = await session.page.locator('.record-card').allInnerTexts()
+    const badCards = bodies.filter(text => /undefined|null/.test(text))
+    assert.deepEqual(badCards.map(t => t.slice(0, 60)), [], 'kartta undefined/null var')
+    const dashCards = bodies.filter(text => text.includes('—')).length
+    assert.ok(dashCards > 0, 'eksik alan hiç — olarak basılmamış (fixture eksik alan içermiyor olabilir)')
+
+    // Ayrıntı açılınca da kart/belge taşmamalı (detailsFullWidth içeriği kart modunda
+    // artık yatay kaydırıcı DIŞINDA render ediliyor).
+    const summaries = session.page.locator('.record-card details summary')
+    const count = Math.min(await summaries.count(), 3)
+    for (let i = 0; i < count; i += 1) {
+      await summaries.nth(i).click()
+    }
+    await wait(200)
+    const expanded = await checkNoHorizontalOverflow(session.page, 'mobil-ayrinti-acik')
+    assert.ok(expanded.scrollWidth <= expanded.clientWidth + 2,
+      `ayrıntı açıkken taşma scroll=${expanded.scrollWidth} client=${expanded.clientWidth}`)
+    assert.deepEqual(expanded.clipped, [],
+      `ayrıntı açıkken kırpılan metin: ${expanded.clipped.join(', ')}`)
 
     // Arama eşleşmezse boş durum metni kalır, liste çökmez
     await session.page.locator('.record-search input').fill('yok-boyle-bir-kayit')
@@ -377,10 +447,9 @@ test('yatay kayan sekme şeridindeki her sekme kaydırılarak görünür olur', 
       }
     })
     assert.deepEqual(result.clipped, [], 'kaydırılarak görünür olmayan sekmeler: ' + result.clipped.join(', '))
-    if (!result.scrollable) {
-      t.skip(`şerit kaydırılabilir değil (taşma ${result.overflow}px) — tıklama adımı anlamsız`)
-      return
-    }
+    // 390px'te 9 sekmeli grup kesinlikle kaydırılabilir olmalı; skip bir gerilemeyi gizlerdi.
+    assert.ok(result.scrollable,
+      `sekme şeridi beklenmedik şekilde kaydırılamıyor (taşma ${result.overflow}px) — sekmeler sıkışmış olabilir`)
     const tab = session.page.locator('[data-e2e-scroll-target="1"]')
     await tab.click()
     assert.equal(await tab.getAttribute('aria-pressed'), 'true', 'kaydırılan sekme tıklanmadı')
@@ -394,8 +463,15 @@ test('320px genişlikte sekme çubuğu ve başlık taşmaz', async () => {
   try {
     await openDashboard(session.page)
     const overflow = await checkNoHorizontalOverflow(session.page, '320')
-    assert.ok(overflow.scrollWidth <= overflow.clientWidth + 4,
+    assert.ok(overflow.scrollWidth <= overflow.clientWidth + 2,
       `320px yatay taşma: scroll=${overflow.scrollWidth} client=${overflow.clientWidth}`)
+    assert.deepEqual(overflow.clipped, [], `320px kırpılan metin: ${overflow.clipped.join(', ')}`)
+
+    // Dekoratif grup etiketi şeridi yutmasın: sekmeler için en az ~9rem kalsın
+    const stripWidths = await session.page.evaluate(() =>
+      [...document.querySelectorAll('.tab-group-items')].map(el => Math.round(el.getBoundingClientRect().width)))
+    assert.ok(stripWidths.every(w => w >= 120),
+      `320px'te sekme şeridi çok dar: ${stripWidths.join(', ')}px`)
   } finally {
     await session.close()
   }

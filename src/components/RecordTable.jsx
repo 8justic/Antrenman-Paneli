@@ -44,14 +44,11 @@ export default function RecordTable({
             {result.items.map((record, index) => {
               const displayRecord = toRecord(record)
               const key = recordKey(displayRecord, index)
-              const [titleColumn, subtitleColumn, ...fieldColumns] = columns
+              const [titleColumn, ...fieldColumns] = columns
 
               return (
                 <li key={`${key}-${index}`} className="record-card">
                   {titleColumn && <div className="record-card-title">{cellValue(titleColumn, displayRecord)}</div>}
-                  {subtitleColumn && (
-                    <div className="record-card-subtitle">{cellValue(subtitleColumn, displayRecord)}</div>
-                  )}
                   {fieldColumns.length > 0 && (
                     <dl className="record-card-fields">
                       {fieldColumns.map(column => (
