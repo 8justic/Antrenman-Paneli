@@ -9,6 +9,7 @@ import { createCredentialStore } from '../server/credentialStore.js'
 import { startDashboardServer, closeServer } from '../server/start.js'
 import { getCredentialPaths } from '../server/appPaths.js'
 import { setupAuthIpc, handleStravaCallback } from './auth-store.mjs'
+import { loadDesktopEnv } from './envLoader.mjs'
 
 const authToken = crypto.randomBytes(32).toString('hex')
 const isSmokeTest = process.argv.includes('--smoke-test')
@@ -102,6 +103,14 @@ function resolveStaticDir() {
 }
 
 async function startDesktop() {
+  // A packaged install has no project .env next to the executable, so load
+  // machine-local fallback values (Strava keys etc.) from the app data dir.
+  const credentialPaths = getCredentialPaths({ rootDir: app.getAppPath() })
+  loadDesktopEnv([
+    path.join(credentialPaths.directory, '.env'),
+    path.join(process.resourcesPath || '', '.env'),
+    path.join(app.getPath('userData'), '.env'),
+  ])
   console.log('[main] startDesktop: creating credential store...')
   credentialStore = await createStore()
   console.log('[main] startDesktop: credential store created, starting dashboard server...')
@@ -123,7 +132,7 @@ async function startDesktop() {
   ipcMain.handle('app:get-token', () => authToken)
 
   // Setup auth IPC
-  setupAuthIpc(app, {
+  await setupAuthIpc(app, {
     stravaRedirectUri: `${dashboardUrl}/api/auth/strava/callback`,
   })
 

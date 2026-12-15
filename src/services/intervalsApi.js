@@ -336,6 +336,13 @@ export async function isStravaConnected() {
   return auth.isConnected('strava')
 }
 
+export async function isStravaConfigured() {
+  if (!isDesktopMode()) return false
+  const auth = getDesktopAuth()
+  if (typeof auth?.isStravaConfigured !== 'function') return true
+  return Boolean(await auth.isStravaConfigured())
+}
+
 export async function getStravaShoes() {
   if (!isDesktopMode()) {
     throw new Error('Strava ayakkabı verileri masaüstü uygulamasında kullanılabilir.')
@@ -345,6 +352,11 @@ export async function getStravaShoes() {
     throw new Error('Strava ayakkabı verisi bu uygulama sürümünde desteklenmiyor.')
   }
   return auth.getShoes()
+}
+
+export async function getRunRepeatShoeInfo(name) {
+  const query = new URLSearchParams({ name: String(name || '') })
+  return request(`/api/shoes/runrepeat?${query.toString()}`)
 }
 
 export async function desktopSetActive(providerName) {

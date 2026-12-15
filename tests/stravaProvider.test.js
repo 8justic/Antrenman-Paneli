@@ -98,6 +98,73 @@ test('fetches unique gear assigned to running and walking activities', async () 
   assert.equal(requestedGear.length, 2)
 })
 
+test('skips gear records Strava can no longer find instead of failing the whole list', async () => {
+  // Strava keeps gear_id references on old activities even after the gear was
+  // deleted; /gear/{id} then answers 404 "Record Not Found". One stale gear
+  // must not break the shoe list for all remaining shoes.
+  const provider = createStravaProvider({ clientId: '123', clientSecret: 'secret', redirectUri: 'http://localhost/callback' })
+  global.fetch = async url => {
+    if (url.includes('/athlete/activities')) {
+      return new Response(JSON.stringify([
+        { id: 1, type: 'Run', sport_type: 'Run', gear_id: 'g-shoe-1' },
+        { id: 2, type: 'Run', sport_type: 'Run', gear_id: 'g-deleted' },
+        { id: 3, type: 'Walk', sport_type: 'Walk', gear_id: 'g-shoe-2' },
+      ]), { status: 200 })
+    }
+    const gearId = new URL(url).pathname.split('/').pop()
+    if (gearId === 'g-deleted') {
+      return new Response(JSON.stringify({ message: 'Record Not Found', errors: [] }), { status: 404 })
+    }
+    return new Response(JSON.stringify({ id: gearId, name: `Shoe ${gearId}`, distance: 42000 }), { status: 200 })
+  }
+
+  const shoes = await provider.fetchShoes({ accessToken: 'test_token' })
+  assert.deepEqual(shoes.map(shoe => shoe.id), ['g-shoe-1', 'g-shoe-2'])
+})
+
+test('stops paginating when Strava answers the page after the last one with 404', async () => {
+  // Reproduces the production failure: an athlete with exactly 200 activities
+  // fills page 1 completely, so the client asks for page 2. Strava does not
+  // answer with an empty list there - it answers 404 "Record Not Found",
+  // which used to abort the whole shoe list.
+  const provider = createStravaProvider({ clientId: '123', clientSecret: 'secret', redirectUri: 'http://localhost/callback' })
+  const requestedPages = []
+  global.fetch = async url => {
+    if (url.includes('/athlete/activities')) {
+      const page = new URL(url).searchParams.get('page')
+      requestedPages.push(page)
+      if (page === '1') {
+        const activities = Array.from({ length: 200 }, (_, index) => ({
+          id: index + 1,
+          type: 'Run',
+          sport_type: 'Run',
+          gear_id: index === 0 ? 'g-shoe-1' : null,
+        }))
+        return new Response(JSON.stringify(activities), { status: 200 })
+      }
+      return new Response(JSON.stringify({ message: 'Record Not Found', errors: [] }), { status: 404 })
+    }
+    const gearId = new URL(url).pathname.split('/').pop()
+    return new Response(JSON.stringify({ id: gearId, name: `Shoe ${gearId}`, distance: 42000 }), { status: 200 })
+  }
+
+  const shoes = await provider.fetchShoes({ accessToken: 'test_token' })
+  assert.deepEqual(shoes.map(shoe => shoe.id), ['g-shoe-1'])
+  assert.deepEqual(requestedPages, ['1', '2'])
+})
+
+test('still reports a real activities failure instead of hiding it as an empty shoe list', async () => {
+  const provider = createStravaProvider({ clientId: '123', clientSecret: 'secret', redirectUri: 'http://localhost/callback' })
+  global.fetch = async url => {
+    if (url.includes('/athlete/activities')) {
+      return new Response(JSON.stringify({ message: 'Server Error', errors: [] }), { status: 500 })
+    }
+    return new Response(JSON.stringify({ id: 'g-1', name: 'Shoe', distance: 1 }), { status: 200 })
+  }
+
+  await assert.rejects(provider.fetchShoes({ accessToken: 'test_token' }), /Strava API error/)
+})
+
 test('allows creating a provider before Strava app credentials are configured', () => {
   const provider = createStravaProvider({ redirectUri: 'http://localhost/callback' })
   assert.throws(() => provider.getAuthUrl(), /STRAVA_CLIENT_ID/)

@@ -167,36 +167,36 @@ export function createMultiProviderStore({
     }
   }
 
-  function encryptValue(value) {
+  async function encryptValue(value) {
     if (!value) return value
     // Encrypt individual string values
     return encryption.encrypt(String(value))
   }
 
-  function decryptValue(value) {
+  async function decryptValue(value) {
     if (!value) return value
     try {
-      return encryption.decrypt(String(value))
+      return await encryption.decrypt(String(value))
     } catch {
       return value // Return as-is if decryption fails (might be unencrypted)
     }
   }
 
-  function encryptProvider(provider) {
+  async function encryptProvider(provider) {
     const encrypted = { ...provider }
     for (const key of Object.keys(provider)) {
       if (typeof provider[key] === 'string' && provider[key] && !['provider', 'source'].includes(key)) {
-        encrypted[key] = encryptValue(provider[key])
+        encrypted[key] = await encryptValue(provider[key])
       }
     }
     return encrypted
   }
 
-  function decryptProvider(provider) {
+  async function decryptProvider(provider) {
     const decrypted = { ...provider }
     for (const key of Object.keys(provider)) {
       if (typeof provider[key] === 'string' && provider[key] && !['provider', 'source'].includes(key)) {
-        decrypted[key] = decryptValue(provider[key])
+        decrypted[key] = await decryptValue(provider[key])
       }
     }
     return decrypted
@@ -221,7 +221,7 @@ export function createMultiProviderStore({
 
       const providers = {}
       for (const [providerName, providerData] of Object.entries(parsed.providers || {})) {
-        providers[providerName] = decryptProvider(providerData)
+        providers[providerName] = await decryptProvider(providerData)
       }
 
       return {
@@ -241,7 +241,7 @@ export function createMultiProviderStore({
     
     const providers = {}
     for (const [providerName, providerData] of Object.entries(data.providers || {})) {
-      providers[providerName] = encryptProvider(providerData)
+      providers[providerName] = await encryptProvider(providerData)
     }
 
     const payload = {

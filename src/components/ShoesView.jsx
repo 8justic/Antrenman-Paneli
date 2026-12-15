@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react'
-import { desktopLogin, getStravaShoes, isStravaConnected } from '../services/intervalsApi'
+import { desktopLogin, getRunRepeatShoeInfo, getStravaShoes, isStravaConnected, isStravaConfigured } from '../services/intervalsApi'
 
 function formatDistance(meters) {
   const distance = Number(meters)
@@ -14,24 +14,45 @@ export default function ShoesView() {
   const [connecting, setConnecting] = useState(false)
   const [error, setError] = useState('')
   const [fetchedAt, setFetchedAt] = useState(null)
+  const [reviewByShoeId, setReviewByShoeId] = useState({})
+
+  const loadReviews = useCallback(async shoeList => {
+    const entries = await Promise.all(
+      shoeList.map(async shoe => {
+        try {
+          return [shoe.id, await getRunRepeatShoeInfo(shoe.name)]
+        } catch {
+          return [shoe.id, null]
+        }
+      }),
+    )
+    setReviewByShoeId(previous => ({ ...previous, ...Object.fromEntries(entries) }))
+  }, [])
 
   const loadShoes = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      setShoes(await getStravaShoes())
+      const shoeList = await getStravaShoes()
+      setShoes(shoeList)
       setFetchedAt(new Date())
+      void loadReviews(shoeList)
     } catch (requestError) {
       setError(requestError.message || 'Ayakkabı verileri Strava’dan alınamadı.')
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [loadReviews])
 
   const checkConnection = useCallback(async () => {
     setConnectionState('checking')
     setError('')
     try {
+      const configured = await isStravaConfigured()
+      if (!configured) {
+        setConnectionState('unconfigured')
+        return
+      }
       const connected = await isStravaConnected()
       setConnectionState(connected ? 'connected' : 'disconnected')
       if (connected) await loadShoes()
@@ -93,6 +114,18 @@ export default function ShoesView() {
         </p>
       )}
 
+      {connectionState === 'unconfigured' && (
+        <div className="shoe-empty">
+          <h3>Strava yapılandırılmamış</h3>
+          <p>
+            Ayakkabı verilerini görüntülemek için Strava API uygulaması anahtarları gerekli.{' '}
+            <code>.env</code> dosyasına <code>STRAVA_CLIENT_ID</code> ve{' '}
+            <code>STRAVA_CLIENT_SECRET</code> ekleyin; Strava uygulamasının
+            Authorization Callback Domain değerini <code>127.0.0.1</code> yapın.
+          </p>
+        </div>
+      )}
+
       {connectionState === 'disconnected' && (
         <div className="shoe-empty">
           <h3>Strava hesabı bağlı değil</h3>
@@ -131,12 +164,53 @@ export default function ShoesView() {
             </p>
           )}
           <ul className="shoe-list">
-            {shoes.map(shoe => (
-              <li className="shoe-row" key={shoe.id}>
-                <span className="shoe-name">{shoe.name}</span>
-                <span className="shoe-distance">{formatDistance(shoe.distance)}</span>
-              </li>
-            ))}
+            {shoes.map(shoe => {
+              const review = reviewByShoeId[shoe.id]
+              const hasReview = Boolean(review?.found)
+              return (
+                <li className="shoe-row" key={shoe.id}>
+                  <div className="shoe-review-media">
+                    {hasReview && review.imageUrl ? (
+                      <img
+                        className="shoe-photo"
+                        src={review.imageUrl}
+                        alt={`${shoe.name} fotoğrafı`}
+                        loading="lazy"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <div className="shoe-photo-placeholder" aria-hidden="true">👟</div>
+                    )}
+                  </div>
+                  <div className="shoe-main">
+                    <span className="shoe-name">{shoe.name}</span>
+                    {hasReview && (
+                      <>
+                        <span className="shoe-review-meta">
+                          {review.score != null && (
+                            <span className="shoe-score">
+                              RunRepeat {review.score}/100{review.scoreLabel ? ` · ${review.scoreLabel}` : ''}
+                            </span>
+                          )}
+                          <a
+                            className="shoe-review-link"
+                            href={review.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                          >
+                            İncelemeyi aç ↗
+                          </a>
+                        </span>
+                        {review.description && (
+                          <p className="shoe-review-desc">{review.description}</p>
+                        )}
+                      </>
+                    )}
+                  </div>
+                  <span className="shoe-distance">{formatDistance(shoe.distance)}</span>
+                </li>
+              )
+            })}
           </ul>
         </>
       )}

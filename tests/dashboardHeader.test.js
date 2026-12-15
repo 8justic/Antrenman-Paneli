@@ -44,3 +44,15 @@ test('Dashboard opens the physician note from a header dialog instead of inline'
   assert.ok(dialog.includes("event.key === 'Escape'"))
   assert.ok(dialog.includes('hekim-notu-panel'))
 })
+
+test('Dashboard passes open state to ReadinessDialog so the physician note can render', async () => {
+  const dashboard = await fs.readFile(path.resolve('src/components/Dashboard.jsx'), 'utf8')
+  // ReadinessDialog returns null unless it receives open={true}; without the prop
+  // the "Spor hekimi notu" button toggles state that the dialog never sees.
+  const renderBlock = dashboard.match(/<ReadinessDialog[\s\S]*?\/>/)
+  assert.ok(renderBlock, 'ReadinessDialog render block must exist')
+  assert.ok(
+    /open=\{readinessDialogOpen\}/.test(renderBlock[0]),
+    'ReadinessDialog must receive open={readinessDialogOpen}',
+  )
+})

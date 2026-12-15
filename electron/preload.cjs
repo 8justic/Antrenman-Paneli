@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('desktopApp', {
     getActivities: () => ipcRenderer.invoke('auth:get-activities'),
     getWellness: () => ipcRenderer.invoke('auth:get-wellness'),
     isConnected: (providerName) => ipcRenderer.invoke('auth:is-connected', providerName),
+    isStravaConfigured: () => ipcRenderer.invoke('auth:strava-configured'),
     getShoes: () => ipcRenderer.invoke('auth:get-shoes'),
     getInfo: () => ipcRenderer.invoke('auth:get-info'),
   }

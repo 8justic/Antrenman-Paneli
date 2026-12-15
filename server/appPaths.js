@@ -24,6 +24,11 @@ export function getCredentialPaths({
   return {
     directory,
     filePath: path.join(directory, 'credentials.json'),
+    // Separate file for the multi-provider (desktop auth) store. The embedded
+    // server keeps Intervals.icu credentials in credentials.json (v1 schema);
+    // the desktop auth layer keeps Strava etc. in v2 schema. Sharing one file
+    // made each save wipe the other, breaking the Strava "Ayakkabılar" tab.
+    multiFilePath: path.join(directory, 'providers.json'),
     keyPath: path.join(directory, 'credential.key'),
     legacyFilePath: overrideDirectory || !rootDir ? '' : path.join(rootDir, '.local', 'credentials.json'),
   }

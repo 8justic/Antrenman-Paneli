@@ -258,3 +258,42 @@ test('kart alan etiketleri gerçek metin, ayrıntılar klavyeyle açılır', asy
     await session.close()
   }
 })
+
+test('mobilde her sekme grubu tek satıra, başlık eylemleri tek satıra iner', async () => {
+  const session = await createSession({ viewport: VIEWPORTS.mobil })
+  try {
+    await openDashboard(session.page)
+    const measured = await session.page.evaluate(() => {
+      // Ortalanmış flex çocuklarında yükseklik farklı olabilir → satır=dikey merkez
+      const lineCount = container => new Set(
+        [...container.children].map(child => {
+          const rect = child.getBoundingClientRect()
+          return Math.round(rect.top + rect.height / 2)
+        }),
+      ).size
+      return {
+        tabGroupLines: [...document.querySelectorAll('.tab-group-items')].map(lineCount),
+        headerLines: lineCount(document.querySelector('.header-actions')),
+        tabsHeight: Math.round(document.querySelector('nav.tabs').getBoundingClientRect().height),
+      }
+    })
+    assert.deepEqual(measured.tabGroupLines.filter(lines => lines > 1), [],
+      `sekme grupları sarıyor: ${JSON.stringify(measured.tabGroupLines)}`)
+    assert.ok(measured.headerLines <= 1, `başlık eylemleri ${measured.headerLines} satır`)
+    assert.ok(measured.tabsHeight <= 170, `sekme çubuğu çok yüksek: ${measured.tabsHeight}px`)
+  } finally {
+    await session.close()
+  }
+})
+
+test('320px genişlikte sekme çubuğu ve başlık taşmaz', async () => {
+  const session = await createSession({ viewport: { width: 320, height: 700 } })
+  try {
+    await openDashboard(session.page)
+    const overflow = await checkNoHorizontalOverflow(session.page, '320')
+    assert.ok(overflow.scrollWidth <= overflow.clientWidth + 4,
+      `320px yatay taşma: scroll=${overflow.scrollWidth} client=${overflow.clientWidth}`)
+  } finally {
+    await session.close()
+  }
+})

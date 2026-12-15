@@ -739,6 +739,7 @@ export default function Dashboard({
 
       {readinessDialogOpen && readiness && (
         <ReadinessDialog
+          open={readinessDialogOpen}
           readiness={readiness}
           onClose={() => setReadinessDialogOpen(false)}
         />

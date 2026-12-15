@@ -2,6 +2,7 @@ import { createRequire } from 'node:module'
 const require = createRequire(import.meta.url)
 const { ipcMain } = require('electron')
 import { createMultiProviderStore } from '../src/auth/store.js'
+import { migrateProvidersFile } from '../src/auth/providersFileMigration.js'
 import { createStravaProvider } from '../src/auth/providers/strava.js'
 import { createIntervalsProvider } from '../src/auth/providers/intervals.js'
 import { createTPProvider } from '../src/auth/providers/trainingpeaks.js'
@@ -16,7 +17,7 @@ function getAuthService(appPath, stravaRedirectUri) {
   if (!authService) {
     const paths = getCredentialPaths({ rootDir: appPath })
     const store = createMultiProviderStore({ 
-      filePath: paths.filePath,
+      filePath: paths.multiFilePath,
       legacyFilePath: paths.legacyFilePath,
       keyFilePath: paths.keyPath,
     })
@@ -38,8 +39,13 @@ function getAuthService(appPath, stravaRedirectUri) {
   return authService
 }
 
-export function setupAuthIpc(app, { stravaRedirectUri } = {}) {
+export async function setupAuthIpc(app, { stravaRedirectUri } = {}) {
   const appPath = app.getAppPath()
+  const paths = getCredentialPaths({ rootDir: appPath })
+  await migrateProvidersFile({
+    credentialsFilePath: paths.filePath,
+    providersFilePath: paths.multiFilePath,
+  })
   const getService = () => getAuthService(appPath, stravaRedirectUri)
   
   ipcMain.handle('auth:login', async (_event, providerName) => {
@@ -78,6 +84,12 @@ export function setupAuthIpc(app, { stravaRedirectUri } = {}) {
     return getService().isConnected(providerName)
   })
 
+  ipcMain.handle('auth:strava-configured', async () => {
+    const clientId = process.env.STRAVA_CLIENT_ID || process.env.VITE_STRAVA_CLIENT_ID || ''
+    const clientSecret = process.env.STRAVA_CLIENT_SECRET || process.env.VITE_STRAVA_CLIENT_SECRET || ''
+    return Boolean(clientId && clientSecret)
+  })
+
   ipcMain.handle('auth:get-shoes', async () => {
     return getService().getShoes()
   })
@@ -93,6 +105,9 @@ export function setupAuthIpc(app, { stravaRedirectUri } = {}) {
     return () => {}
   })
 }
+
+// Placement of migrateProvidersFile moved to src/auth/providersFileMigration.js
+// so it can be unit-tested without Electron.
 
 export function createAuthServiceForTest() {
   const store = createMultiProviderStore({ testMode: true })

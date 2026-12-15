@@ -141,7 +141,11 @@ export function createStravaProvider({ clientId, clientSecret, redirectUri, stor
         throw new Error('UNAUTHORIZED')
       }
       const error = await response.json().catch(() => ({}))
-      throw new Error(`Strava API error: ${error.message || response.statusText}`)
+      const apiError = new Error(`Strava API error: ${error.message || response.statusText}`)
+      // Callers need the HTTP status to tell "there is no such page" apart from
+      // a genuine upstream failure.
+      apiError.status = response.status
+      throw apiError
     }
 
     return response.json()
@@ -159,7 +163,17 @@ export function createStravaProvider({ clientId, clientSecret, redirectUri, stor
 
     while (true) {
       params.set('page', String(currentPage))
-      const activities = await fetchWithAuth(`/athlete/activities?${params.toString()}`, accessToken)
+      let activities
+      try {
+        activities = await fetchWithAuth(`/athlete/activities?${params.toString()}`, accessToken)
+      } catch (error) {
+        // When the previous page was completely full, the next page is past the
+        // last one and Strava answers 404 "Record Not Found" instead of an
+        // empty list. Stop paginating and keep what was already collected.
+        // Any other failure (401, 5xx, ...) is a real problem and must surface.
+        if (error?.status === 404 && allActivities.length > 0) break
+        throw error
+      }
 
       if (!activities.length) break
 
@@ -190,9 +204,16 @@ export function createStravaProvider({ clientId, clientSecret, redirectUri, stor
         .filter(gearId => typeof gearId === 'string' && gearId.length > 0),
     )]
 
-    const shoes = await Promise.all(
+    // Old activities can reference gear that was deleted from the athlete's
+    // profile; Strava answers those with 404 "Record Not Found". Skip such
+    // gear instead of failing the whole shoe list.
+    const results = await Promise.allSettled(
       gearIds.map(gearId => fetchWithAuth(`/gear/${encodeURIComponent(gearId)}`, credentials.accessToken)),
     )
+
+    const shoes = results
+      .filter(result => result.status === 'fulfilled')
+      .map(result => result.value)
 
     return shoes.map(gear => ({
       id: String(gear.id),

@@ -112,6 +112,26 @@
   flex-wrap: wrap;
 }
 
+/* Telefonda butonlar alta sarıp başlığı uzatmaz: tek satır, kendi içinde kayar. */
+@media (max-width: 640px) {
+  .header-actions {
+    flex-wrap: nowrap;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .header-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .header-actions > * {
+    flex: 0 0 auto;
+  }
+}
+
 .header-link {
   display: inline-flex;
   align-items: center;
@@ -894,6 +914,25 @@ td .tag {
     border-left: 0;
     padding-top: var(--space-3);
     padding-left: 0;
+  }
+
+  /* Her sekme grubu tek satır: sekmeler alt alta sarıp ekranı yemez,
+     kendi içinde yan kayar. Hiçbir sekme gizlenmez. */
+  .tab-group-items {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .tab-group-items::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-btn {
+    flex: 0 0 auto;
+    scroll-snap-align: start;
   }
 }
 

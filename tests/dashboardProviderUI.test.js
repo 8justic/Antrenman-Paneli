@@ -41,3 +41,22 @@ test('Dashboard.jsx integrates provider UI components', async () => {
   assert.ok(content.includes('ProviderDropdown'))
   assert.ok(content.includes('SyncButton'))
 })
+
+test('ShoesView distinguishes an unconfigured Strava app from a disconnected account', async () => {
+  const content = await fs.readFile('src/components/ShoesView.jsx', 'utf8')
+  assert.ok(content.includes('isStravaConfigured'), 'ShoesView must check Strava app configuration')
+  assert.ok(content.includes("'unconfigured'"), 'ShoesView must have an unconfigured state')
+  assert.ok(content.includes('STRAVA_CLIENT_ID'), 'guidance must name the required env var')
+  assert.ok(content.includes('STRAVA_CLIENT_SECRET'))
+})
+
+test('ShoesView shows a RunRepeat photo and review link for each shoe', async () => {
+  const view = await fs.readFile('src/components/ShoesView.jsx', 'utf8')
+  assert.ok(view.includes('getRunRepeatShoeInfo'), 'ShoesView must fetch RunRepeat info')
+  assert.ok(view.includes('shoe-photo'), 'ShoesView must render the shoe photo')
+  assert.ok(view.includes('İncelemeyi aç'), 'ShoesView must link to the review')
+  assert.ok(view.includes('/100'), 'ShoesView must show the expert score')
+  const css = await fs.readFile('src/App.css', 'utf8')
+  assert.ok(css.includes('.shoe-photo'), 'App.css must style the shoe photo')
+  assert.ok(css.includes('.shoe-review-desc'), 'App.css must style the review summary')
+})

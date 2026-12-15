@@ -9,6 +9,7 @@ import { buildActivityAnalysis } from '../src/utils/activityAnalysis.js'
 import { generateShareToken, verifyShareToken, checkRouteAllowed } from '../src/utils/shareLinks.js'
 import { getRunningNews } from './newsFeed.js'
 import { getWeatherForecast } from './weatherService.js'
+import { getRunRepeatShoeInfo } from './runRepeat.js'
 
 const DEFAULT_ORIGINS = [
   'http://localhost:3000',
@@ -178,6 +179,7 @@ export function createDashboardApp({
   onStravaCallback,
   fetchNews = getRunningNews,
   fetchWeather = getWeatherForecast,
+  fetchRunRepeat = getRunRepeatShoeInfo,
   logger = console,
 } = {}) {
   if (!credentialStore || typeof credentialStore.get !== 'function') {
@@ -331,6 +333,23 @@ export function createDashboardApp({
       logger.error?.('Hava tahmini alınamadı:', error.message)
       response.status(502).json({
         error: error.message || 'Hava tahmini alınamadı. Yeniden deneyin.',
+      })
+    }
+  })
+
+  app.get('/api/shoes/runrepeat', async (request, response) => {
+    const name = String(request.query.name || '').trim()
+    if (!name || name.length > 120) {
+      return response.status(400).json({ error: 'Ayakkabı adı gerekli.' })
+    }
+
+    try {
+      const info = await fetchRunRepeat(name)
+      response.json(info ? { found: true, ...info } : { found: false })
+    } catch (error) {
+      logger.error?.('RunRepeat incelemesi alınamadı:', error.message)
+      response.status(502).json({
+        error: 'RunRepeat incelemesi alınamadı. Yeniden deneyin.',
       })
     }
   })
