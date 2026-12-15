@@ -275,12 +275,61 @@ test('mobilde her sekme grubu tek satıra, başlık eylemleri tek satıra iner',
         tabGroupLines: [...document.querySelectorAll('.tab-group-items')].map(lineCount),
         headerLines: lineCount(document.querySelector('.header-actions')),
         tabsHeight: Math.round(document.querySelector('nav.tabs').getBoundingClientRect().height),
+        shortestTab: Math.min(...[...document.querySelectorAll('.tab-btn')]
+          .map(btn => Math.round(btn.getBoundingClientRect().height))),
       }
     })
     assert.deepEqual(measured.tabGroupLines.filter(lines => lines > 1), [],
       `sekme grupları sarıyor: ${JSON.stringify(measured.tabGroupLines)}`)
     assert.ok(measured.headerLines <= 1, `başlık eylemleri ${measured.headerLines} satır`)
     assert.ok(measured.tabsHeight <= 170, `sekme çubuğu çok yüksek: ${measured.tabsHeight}px`)
+    assert.ok(measured.shortestTab >= 44, `dokunma hedefi küçük: ${measured.shortestTab}px`)
+  } finally {
+    await session.close()
+  }
+})
+
+test('yatay kayan sekme şeridindeki her sekme kaydırılarak görünür olur', async (t) => {
+  const session = await createSession({ viewport: VIEWPORTS.mobil })
+  try {
+    await openDashboard(session.page)
+    const result = await session.page.evaluate(async () => {
+      const frame = () => new Promise(resolve => requestAnimationFrame(resolve))
+      const strips = [...document.querySelectorAll('.tab-group-items')]
+      const clipped = []
+      for (const strip of strips) {
+        for (const tab of strip.querySelectorAll('.tab-btn')) {
+          strip.scrollLeft = 0
+          await frame()
+          tab.scrollIntoView({ inline: 'center', block: 'nearest' })
+          await frame()
+          const stripBox = strip.getBoundingClientRect()
+          const box = tab.getBoundingClientRect()
+          const visible = box.left >= stripBox.left - 1 && box.right <= stripBox.right + 1
+          if (!visible) clipped.push(tab.textContent.trim())
+        }
+      }
+      // En çok taşan şeridin son sekmesini işaretleyip dışarıdan tıklayarak gel
+      const widest = strips.reduce((a, b) =>
+        (b.scrollWidth - b.clientWidth > a.scrollWidth - a.clientWidth ? b : a))
+      const tabs = widest.querySelectorAll('.tab-btn')
+      const target = tabs[tabs.length - 1]
+      widest.scrollLeft = 0
+      target.dataset.e2eScrollTarget = '1'
+      return {
+        clipped,
+        scrollable: widest.scrollWidth > widest.clientWidth + 4,
+        overflow: widest.scrollWidth - widest.clientWidth,
+      }
+    })
+    assert.deepEqual(result.clipped, [], 'kaydırılarak görünür olmayan sekmeler: ' + result.clipped.join(', '))
+    if (!result.scrollable) {
+      t.skip(`şerit kaydırılabilir değil (taşma ${result.overflow}px) — tıklama adımı anlamsız`)
+      return
+    }
+    const tab = session.page.locator('[data-e2e-scroll-target="1"]')
+    await tab.click()
+    assert.equal(await tab.getAttribute('aria-pressed'), 'true', 'kaydırılan sekme tıklanmadı')
   } finally {
     await session.close()
   }
