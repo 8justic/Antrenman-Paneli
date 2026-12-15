@@ -16,6 +16,12 @@ repos/
 .superpowers/
 docs/test-results/
 
+# Yerel geliştirme notları (GitHub'a push edilmez)
+hafıza2/
+
+# Diğer bilgisayardan gelen çakışma kopyaları (makine adı sonekli)
+*-DESKTOP-D6N68GU*
+
 # Geliştirme ortamları (GitHub'a push edilmez)
 Dev/
 Demo/
