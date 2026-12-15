@@ -106,7 +106,7 @@ export function buildWellness(days = 90) {
   return rows
 }
 
-export const TEST_ATHLETE_ID = 'i598900'
+export const TEST_ATHLETE_ID = 'i123456'
 export const TEST_ATHLETE_NAME = 'E2E Test Sporcu'
 
 export const SETTINGS_RESPONSE = {

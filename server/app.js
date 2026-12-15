@@ -386,7 +386,7 @@ export function createDashboardApp({
     }
     if (!ATHLETE_ID_PATTERN.test(athleteId)) {
       recordSettingsFailure(clientIp, audit)
-      return response.status(400).json({ error: 'Sporcu ID geçersiz. Örnek biçim: i598900.' })
+      return response.status(400).json({ error: 'Sporcu ID geçersiz. Örnek biçim: i123456.' })
     }
 
     try {

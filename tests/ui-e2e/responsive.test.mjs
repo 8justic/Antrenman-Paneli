@@ -13,6 +13,23 @@ const VIEWPORTS = {
   masaustu: { width: 1600, height: 1000 },
 }
 
+const ALL_TABS = [
+  'Özet',
+  'AI Koç',
+  'Isı Haritası',
+  'Yarış Tahminleri',
+  'Akıllı Saat',
+  'Dağılım',
+  'Etkinlikler',
+  'Ayakkabılar',
+  'Fitness',
+  'Wellness',
+  'Yerel Dosyalar',
+  'Haberler',
+  'Takvim',
+  'Hava durumu',
+]
+
 async function checkNoHorizontalOverflow(page, viewportName) {
   const overflow = await page.evaluate(() => {
     const doc = document.documentElement

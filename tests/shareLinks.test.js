@@ -112,7 +112,7 @@ function request({ port, path: requestPath = '/', method = 'GET', headers = {}, 
 }
 
 // Write credentials directly to the data directory (bypasses API which calls Intervals.icu)
-async function writeCredentials(dataDirectory, apiKey = 'test-api-key', athleteId = 'i598900') {
+async function writeCredentials(dataDirectory, apiKey = 'test-api-key', athleteId = 'i123456') {
   await fs.writeFile(
     path.join(dataDirectory, 'credentials.json'),
     JSON.stringify({ version: 1, encrypted: false, apiKey, athleteId }, null, 2),
@@ -126,11 +126,11 @@ async function startFakeIntervalsUpstream(t) {
     const { pathname } = new URL(request.url, 'http://127.0.0.1')
     response.setHeader('Content-Type', 'application/json')
 
-    if (pathname === '/api/v1/athlete/i598900') {
-      response.end(JSON.stringify({ id: 'i598900', name: 'Test Athlete' }))
+    if (pathname === '/api/v1/athlete/i123456') {
+      response.end(JSON.stringify({ id: 'i123456', name: 'Test Athlete' }))
     } else if (
-      pathname === '/api/v1/athlete/i598900/activities' ||
-      pathname === '/api/v1/athlete/i598900/wellness'
+      pathname === '/api/v1/athlete/i123456/activities' ||
+      pathname === '/api/v1/athlete/i123456/wellness'
     ) {
       response.end('[]')
     } else {
@@ -148,7 +148,7 @@ async function startFakeIntervalsUpstream(t) {
 
 test('generateShareToken creates a valid token with athleteId and expiry', () => {
   const result = generateShareToken({
-    athleteId: 'i598900',
+    athleteId: 'i123456',
     allowedRoutes: ['/api/dashboard', '/api/activities'],
     expiresInDays: 7,
     label: 'Test Paylaşımı',
@@ -157,7 +157,7 @@ test('generateShareToken creates a valid token with athleteId and expiry', () =>
   assert.ok(result.token)
   assert.ok(result.url)
   assert.ok(result.expiresAt)
-  assert.equal(result.athleteId, 'i598900')
+  assert.equal(result.athleteId, 'i123456')
   assert.equal(result.label, 'Test Paylaşımı')
   assert.equal(result.expiresInDays, 7)
   assert.ok(result.url.includes('/shared/'))
@@ -165,7 +165,7 @@ test('generateShareToken creates a valid token with athleteId and expiry', () =>
 
 test('verifyShareToken validates a valid token', () => {
   const { token } = generateShareToken({
-    athleteId: 'i598900',
+    athleteId: 'i123456',
     allowedRoutes: ['/api/dashboard'],
     expiresInDays: 30,
   })
@@ -173,14 +173,14 @@ test('verifyShareToken validates a valid token', () => {
   const result = verifyShareToken(token)
   assert.ok(result.valid)
   assert.ok(result.payload)
-  assert.equal(result.payload.athleteId, 'i598900')
+  assert.equal(result.payload.athleteId, 'i123456')
   assert.ok(Array.isArray(result.payload.allowedRoutes))
 })
 
 test('verifyShareToken rejects expired token', () => {
   const past = Math.floor(Date.now() / 1000) - 86400 // 1 day ago
   const expiredToken = jwt.encode(
-    { sub: 'share', athleteId: 'i598900', exp: past, iat: past - 3600, nonce: 'test-expired' },
+    { sub: 'share', athleteId: 'i123456', exp: past, iat: past - 3600, nonce: 'test-expired' },
     SHARE_TOKEN_SECRET,
     'HS256'
   )
@@ -199,7 +199,7 @@ test('verifyShareToken rejects invalid token', () => {
 
 test('verifyShareToken rejects wrong subject', () => {
   const wrongToken = jwt.encode(
-    { sub: 'not-share', athleteId: 'i598900', exp: Math.floor(Date.now() / 1000) + 86400 },
+    { sub: 'not-share', athleteId: 'i123456', exp: Math.floor(Date.now() / 1000) + 86400 },
     SHARE_TOKEN_SECRET,
     'HS256'
   )
@@ -212,9 +212,9 @@ test('setShareTokenSecret changes the secret used for signing', () => {
   const customSecret = 'test-secret-for-setter-1234567890'
   setShareTokenSecret(customSecret)
   try {
-    const { token } = generateShareToken({ athleteId: 'i598900', expiresInDays: 1 })
+    const { token } = generateShareToken({ athleteId: 'i123456', expiresInDays: 1 })
     const payload = jwt.decode(token, customSecret, false, 'HS256')
-    assert.equal(payload.athleteId, 'i598900')
+    assert.equal(payload.athleteId, 'i123456')
     assert.ok(verifyShareToken(token).valid)
     assert.throws(() => jwt.decode(token, SHARE_TOKEN_SECRET, false, 'HS256'))
   } finally {
@@ -253,7 +253,7 @@ test('POST /api/share generates a share token', async t => {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     body: JSON.stringify({
-      athleteId: 'i598900',
+      athleteId: 'i123456',
       expiresInDays: 7,
       label: 'Test Paylaşımı',
       routes: ['/api/dashboard', '/api/activities'],
@@ -265,7 +265,7 @@ test('POST /api/share generates a share token', async t => {
   assert.ok(body.token)
   assert.ok(body.url)
   assert.ok(body.expiresAt)
-  assert.equal(body.athleteId, 'i598900')
+  assert.equal(body.athleteId, 'i123456')
   assert.equal(body.label, 'Test Paylaşımı')
 })
 
@@ -278,7 +278,7 @@ test('POST /api/share returns 503 when no credentials configured', async t => {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     body: JSON.stringify({
-      athleteId: 'i598900',
+      athleteId: 'i123456',
       expiresInDays: 7,
     }),
   })
@@ -300,7 +300,7 @@ test('GET /api/shared/:token returns dashboard data with default routes', async 
     path: '/api/share',
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-    body: JSON.stringify({ athleteId: 'i598900', expiresInDays: 30, label: 'Test Paylaşımı' }),
+    body: JSON.stringify({ athleteId: 'i123456', expiresInDays: 30, label: 'Test Paylaşımı' }),
   })
   assert.equal(createResponse.status, 200)
   const token = createResponse.json().token
@@ -312,7 +312,7 @@ test('GET /api/shared/:token returns dashboard data with default routes', async 
   assert.equal(response.status, 200, `Beklenmeyen durum: ${response.status}. Body: ${response.body}`)
   const body = response.json()
   assert.equal(body.shared, true)
-  assert.equal(body.sharedBy, 'i598900')
+  assert.equal(body.sharedBy, 'i123456')
   assert.equal(body.athlete.name, 'Test Athlete')
 })
 
@@ -326,7 +326,7 @@ test('GET /api/shared/:token rejects tokens without shared route permission', as
     path: '/api/share',
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-    body: JSON.stringify({ athleteId: 'i598900', routes: ['/api/dashboard'] }),
+    body: JSON.stringify({ athleteId: 'i123456', routes: ['/api/dashboard'] }),
   })
   assert.equal(createResponse.status, 200)
   const token = createResponse.json().token
@@ -352,7 +352,7 @@ test('GET /api/shared/:token returns 401 for expired token', async t => {
   const { port } = await startApi(t)
 
   const expiredToken = jwt.encode(
-    { sub: 'share', athleteId: 'i598900', exp: Math.floor(Date.now() / 1000) - 3600, iat: Math.floor(Date.now() / 1000) - 7200, nonce: 'expired' },
+    { sub: 'share', athleteId: 'i123456', exp: Math.floor(Date.now() / 1000) - 3600, iat: Math.floor(Date.now() / 1000) - 7200, nonce: 'expired' },
     SHARE_TOKEN_SECRET,
     'HS256'
   )

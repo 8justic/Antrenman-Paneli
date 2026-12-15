@@ -29,20 +29,20 @@ test('shareable mode verifies credentials, keeps them in memory, and fetches onl
   t.mock.method(globalThis, 'fetch', async (input, options) => {
     const url = new URL(input)
     calls.push({ url, options })
-    if (url.pathname === '/api/v1/athlete/i598900') {
+    if (url.pathname === '/api/v1/athlete/i123456') {
       return respond({ name: 'Recipient' })
     }
-    if (url.pathname === '/api/v1/athlete/i598900/activities') {
+    if (url.pathname === '/api/v1/athlete/i123456/activities') {
       return respond([{ id: 'i1', name: 'Run' }])
     }
-    if (url.pathname === '/api/v1/athlete/i598900/wellness') {
+    if (url.pathname === '/api/v1/athlete/i123456/wellness') {
       return respond([{ date: '2026-11-06', ctl: 30, api_key: 'upstream-should-not-be-forwarded' }])
     }
     return respond({}, 404)
   })
 
   assert.equal((await getSettings()).configured, false)
-  const saved = await saveSettings({ apiKey, athleteId: 'i598900' })
+  const saved = await saveSettings({ apiKey, athleteId: 'i123456' })
   assert.equal(saved.configured, true)
   assert.equal(saved.athleteName, 'Recipient')
   assert.equal('apiKey' in saved, false)
@@ -115,7 +115,7 @@ test('shareable mode never attempts to persist the entered API key', async t => 
   })
 
   t.mock.method(globalThis, 'fetch', async () => respond({ name: 'Recipient' }))
-  await saveSettings({ apiKey, athleteId: 'i598900' })
+  await saveSettings({ apiKey, athleteId: 'i123456' })
   assert.deepEqual(Object.keys(globalThis.window), ['__SHAREABLE_DASHBOARD__'])
   assert.equal(JSON.stringify(globalThis.window).includes(apiKey), false)
 })

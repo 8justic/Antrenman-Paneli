@@ -46,7 +46,7 @@ test('Intervals (v1) and multi-provider (v2) stores use separate files', async t
     logger: silentLogger,
   })
 
-  await intervals.save({ apiKey: 'INTERVALS_SECRET', athleteId: 'i598900' })
+  await intervals.save({ apiKey: 'INTERVALS_SECRET', athleteId: 'i123456' })
   await providers.set('strava', {
     accessToken: 'AT',
     refreshToken: 'RT',
@@ -62,11 +62,11 @@ test('Intervals (v1) and multi-provider (v2) stores use separate files', async t
     logger: silentLogger,
   })
   const intervalsCreds = await reloadedIntervals.get()
-  assert.equal(intervalsCreds?.athleteId, 'i598900')
+  assert.equal(intervalsCreds?.athleteId, 'i123456')
   assert.equal(intervalsCreds?.apiKey, 'INTERVALS_SECRET')
 
   // Saving Intervals settings must not destroy the Strava tokens.
-  await reloadedIntervals.save({ apiKey: 'INTERVALS_SECRET_2', athleteId: 'i598900' })
+  await reloadedIntervals.save({ apiKey: 'INTERVALS_SECRET_2', athleteId: 'i123456' })
   const reloadedProviders = createMultiProviderStore({
     filePath: paths.multiFilePath,
     keyFilePath: paths.keyPath,

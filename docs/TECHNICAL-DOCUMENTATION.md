@@ -300,7 +300,7 @@ React bileşenleri verileri görüntüler
 | Değişken | Açıklama | Varsayılan |
 |----------|----------|------------|
 | `INTERVALS_API_KEY` | Intervals.icu API anahtarı | — |
-| `INTERVALS_ATHLETE_ID` | Sporcu ID'si (ör. i598900) | — |
+| `INTERVALS_ATHLETE_ID` | Sporcu ID'si (ör. i123456) | — |
 | `PORT` | API sunucu portu | `8787` |
 | `CREDENTIAL_ENCRYPTION_KEY` | AES-256-GCM anahtarı (64-hex / 32-byte base64) | Yerel dosya üretilir |
 | `FITNESS_DASHBOARD_DATA_DIR` | Kimlik dosyası dizini (test için) | `%APPDATA%\fitness-dashboard\` |
