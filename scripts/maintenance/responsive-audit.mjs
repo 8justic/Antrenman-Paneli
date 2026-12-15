@@ -11,6 +11,7 @@ import { createSession, openDashboard, clickTab, wait } from '../../tests/ui-e2e
 const OUT_DIR = 'C:\\fb-tmp\\responsive-audit'
 const TABS = [
   'Özet',
+  'AI Koç',
   'Isı Haritası',
   'Yarış Tahminleri',
   'Akıllı Saat',

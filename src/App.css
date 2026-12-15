@@ -2341,6 +2341,17 @@ td .tag {
   text-overflow: ellipsis; 
 }
 
+/* Telefonda yarış adı üç noktayla kesilmez; satıra kırılır. */
+@media (max-width: 640px) {
+  .race-upcoming-body strong,
+  .race-upcoming-body span {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    overflow-wrap: anywhere;
+  }
+}
+
 .race-upcoming-count { 
   font-size: var(--font-size-xs); 
   font-weight: var(--font-weight-medium); 
@@ -2515,6 +2526,7 @@ td .tag {
 
 .watch-signal {
   display: flex;
+  flex-direction: column;
   align-items: flex-start;
   gap: var(--space-2);
   padding: var(--space-2);
@@ -2535,6 +2547,7 @@ td .tag {
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2);
+  width: 100%;
   margin-bottom: var(--space-1);
 }
 
@@ -2553,7 +2566,7 @@ td .tag {
 .watch-signal-value { margin: 0 0 var(--space-1); font-size: var(--font-size-base); font-weight: var(--font-weight-semibold); color: var(--text-primary); }
 .watch-signal-baseline { margin: 0 0 var(--space-1); font-size: var(--font-size-xs); color: var(--text-tertiary); }
 .watch-signal-detail { margin: 0 0 var(--space-1); font-size: var(--font-size-xs); color: var(--text-secondary); }
-.watch-signal-note { margin: 0; font-size: var(--font-size-xs); color: var(--text-tertiary); font-style: italic; }
+.watch-signal-note { margin: 0; font-size: var(--font-size-xs); color: var(--text-tertiary); font-style: italic; min-width: 0; overflow-wrap: anywhere; }
 
 .watch-coverage-list { display: flex; flex-direction: column; gap: var(--space-1); }
 .watch-coverage-title { margin: var(--space-3) 0 var(--space-2); font-size: var(--font-size-xs); font-weight: var(--font-weight-semibold); text-transform: uppercase; color: var(--text-tertiary); letter-spacing: 0.05em; }

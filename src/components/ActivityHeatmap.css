@@ -1134,6 +1134,13 @@
     grid-template-columns: 64px repeat(7, minmax(32px, 1fr));
   }
 
+  /* Tarih aralığı 64px'lik etiket kolonuna sığmıyor: kırpılmak yerine sarar. */
+  .heatmap-week-date-range {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
+
   .heatmap-weekly-header {
     display: none;
   }

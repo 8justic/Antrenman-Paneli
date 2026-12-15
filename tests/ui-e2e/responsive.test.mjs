@@ -33,13 +33,31 @@ const ALL_TABS = [
 async function checkNoHorizontalOverflow(page, viewportName) {
   const overflow = await page.evaluate(() => {
     const doc = document.documentElement
+    const limit = doc.clientWidth
+    // Kırpılmış metin: kaydırılabilir ata içinde olmayan, taşan yaprak metin.
+    const clipped = []
+    for (const el of document.querySelectorAll('body *')) {
+      if (el.children.length > 0) continue
+      const text = (el.textContent || '').trim()
+      if (!text) continue
+      if (el.scrollWidth <= el.clientWidth + 2) continue
+      let parent = el.parentElement
+      let insideScroller = false
+      while (parent) {
+        const ps = getComputedStyle(parent)
+        if (/auto|scroll/.test(ps.overflowX)) { insideScroller = true; break }
+        parent = parent.parentElement
+      }
+      if (!insideScroller) {
+        const cls = typeof el.className === 'string' ? el.className.trim().split(/\s+/).slice(0, 2).join('.') : ''
+        clipped.push(`${el.tagName.toLowerCase()}.${cls} ${el.scrollWidth}>${el.clientWidth}`)
+      }
+    }
     return {
       scrollWidth: doc.scrollWidth,
       clientWidth: doc.clientWidth,
-      widest: [...document.querySelectorAll('*')]
-        .map(el => ({ tag: el.className || el.tagName, w: el.getBoundingClientRect().right }))
-        .filter(item => item.w > doc.clientWidth + 2)
-        .slice(0, 5),
+      clipped: clipped.slice(0, 5),
+      viewportName: limit,
     }
   })
   return overflow
@@ -72,14 +90,33 @@ test('mobil görünümde tüm sekmeler erişilebilir ve içerik sığar', async 
   try {
     await openDashboard(session.page)
 
-    const labels = ['Özet', 'Saat', 'Takvim', 'Dağılım', 'Etkinlikler', 'Fitness', 'Wellness']
-    for (const label of labels) {
+    for (const label of ALL_TABS) {
       await clickTab(session.page, label)
       await wait(200)
       const overflow = await checkNoHorizontalOverflow(session.page, `mobil-${label}`)
-      // Etkinlik tablosu yatay kaydırma kullanabilir; belge taşmamalı
-      assert.ok(overflow.scrollWidth <= overflow.clientWidth + 4,
+      assert.ok(overflow.scrollWidth <= overflow.clientWidth + 1,
         `${label} sekmesinde yatay taşma: scroll=${overflow.scrollWidth} client=${overflow.clientWidth}`)
+      assert.deepEqual(overflow.clipped, [],
+        `${label} sekmesinde kırpılan metin: ${overflow.clipped.join(', ')}`)
+    }
+  } finally {
+    await session.close()
+  }
+})
+
+test('tablet görünümünde tüm sekmeler erişilebilir ve içerik sığar', async () => {
+  const session = await createSession({ viewport: VIEWPORTS.tablet })
+  try {
+    await openDashboard(session.page)
+
+    for (const label of ALL_TABS) {
+      await clickTab(session.page, label)
+      await wait(200)
+      const overflow = await checkNoHorizontalOverflow(session.page, `tablet-${label}`)
+      assert.ok(overflow.scrollWidth <= overflow.clientWidth + 1,
+        `${label} sekmesinde tablet yatay taşma: scroll=${overflow.scrollWidth} client=${overflow.clientWidth}`)
+      assert.deepEqual(overflow.clipped, [],
+        `${label} sekmesinde tablet kırpılan metin: ${overflow.clipped.join(', ')}`)
     }
   } finally {
     await session.close()
