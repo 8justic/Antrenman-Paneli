@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react'
 import { formatRecordValue, paginateRecords } from '../utils/dashboardView'
+import useCompactLayout from './useCompactLayout'
 
 export default function RecordTable({
   records = [],
@@ -12,6 +13,7 @@ export default function RecordTable({
 }) {
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
+  const compact = useCompactLayout()
   const filteredRecords = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase()
     if (!normalizedQuery) return records
@@ -37,64 +39,81 @@ export default function RecordTable({
       </label>
 
       {result.total ? (
-        <div className="record-table-scroll">
-          <table>
-            <thead>
-              <tr>
-                {columns.map(column => <th key={column.key} scope="col">{column.label}</th>)}
-                <th scope="col">Ayrıntı</th>
-              </tr>
-            </thead>
-            <tbody>
-              {result.items.map((record, index) => {
-                const displayRecord = record && typeof record === 'object' ? record : { value: record }
-                const fields = Object.entries(displayRecord)
-                const key = displayRecord.id ?? displayRecord.date ?? displayRecord.start_date_local ?? displayRecord.start_date ?? index
+        compact
+          ? <ul className="record-cards">
+            {result.items.map((record, index) => {
+              const displayRecord = toRecord(record)
+              const key = recordKey(displayRecord, index)
+              const [titleColumn, subtitleColumn, ...fieldColumns] = columns
 
-                const detailContent = renderDetails
-                  ? renderDetails(displayRecord)
-                  : <dl>
-                    {fields.map(([name, value]) => (
-                      <React.Fragment key={name}>
-                        <dt>{name}</dt>
-                        <dd>{formatRecordValue(value)}</dd>
-                      </React.Fragment>
-                    ))}
-                  </dl>
-
-                return (
-                  <React.Fragment key={`${key}-${index}`}>
-                    <tr>
-                      {columns.map(column => (
-                        <td key={column.key}>
-                          {column.render ? column.render(displayRecord) : formatRecordValue(displayRecord[column.key])}
-                        </td>
+              return (
+                <li key={`${key}-${index}`} className="record-card">
+                  {titleColumn && <div className="record-card-title">{cellValue(titleColumn, displayRecord)}</div>}
+                  {subtitleColumn && (
+                    <div className="record-card-subtitle">{cellValue(subtitleColumn, displayRecord)}</div>
+                  )}
+                  {fieldColumns.length > 0 && (
+                    <dl className="record-card-fields">
+                      {fieldColumns.map(column => (
+                        <div key={column.key} className="record-card-field">
+                          <dt>{column.label}</dt>
+                          <dd>{cellValue(column, displayRecord)}</dd>
+                        </div>
                       ))}
-                      {!detailsFullWidth && (
-                        <td>
-                          <details className="record-details">
-                            <summary>{detailsLabel}</summary>
-                            {detailContent}
-                          </details>
-                        </td>
-                      )}
-                    </tr>
-                    {detailsFullWidth && (
-                      <tr className="record-details-full-row">
-                        <td colSpan={columns.length + 1}>
-                          <details className="record-details">
-                            <summary>{detailsLabel}</summary>
-                            {detailContent}
-                          </details>
-                        </td>
+                    </dl>
+                  )}
+                  <details className="record-details">
+                    <summary>{detailsLabel}</summary>
+                    {detailContentFor(displayRecord, renderDetails)}
+                  </details>
+                </li>
+              )
+            })}
+          </ul>
+          : <div className="record-table-scroll">
+            <table>
+              <thead>
+                <tr>
+                  {columns.map(column => <th key={column.key} scope="col">{column.label}</th>)}
+                  <th scope="col">Ayrıntı</th>
+                </tr>
+              </thead>
+              <tbody>
+                {result.items.map((record, index) => {
+                  const displayRecord = toRecord(record)
+                  const key = recordKey(displayRecord, index)
+
+                  return (
+                    <React.Fragment key={`${key}-${index}`}>
+                      <tr>
+                        {columns.map(column => (
+                          <td key={column.key}>{cellValue(column, displayRecord)}</td>
+                        ))}
+                        {!detailsFullWidth && (
+                          <td>
+                            <details className="record-details">
+                              <summary>{detailsLabel}</summary>
+                              {detailContentFor(displayRecord, renderDetails)}
+                            </details>
+                          </td>
+                        )}
                       </tr>
-                    )}
-                  </React.Fragment>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
+                      {detailsFullWidth && (
+                        <tr className="record-details-full-row">
+                          <td colSpan={columns.length + 1}>
+                            <details className="record-details">
+                              <summary>{detailsLabel}</summary>
+                              {detailContentFor(displayRecord, renderDetails)}
+                            </details>
+                          </td>
+                        </tr>
+                      )}
+                    </React.Fragment>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
       ) : <p className="empty-state">Aramayla eşleşen kayıt bulunamadı.</p>}
 
       {result.pageCount > 1 && (
@@ -108,4 +127,29 @@ export default function RecordTable({
       )}
     </div>
   )
+}
+
+function toRecord(record) {
+  return record && typeof record === 'object' ? record : { value: record }
+}
+
+function recordKey(record, index) {
+  return record.id ?? record.date ?? record.start_date_local ?? record.start_date ?? index
+}
+
+/** Hücre değeri: `render` JSX dönebilir; ham değer asla doğrudan basılmaz. */
+function cellValue(column, record) {
+  return column.render ? column.render(record) : formatRecordValue(record[column.key])
+}
+
+function detailContentFor(record, renderDetails) {
+  if (renderDetails) return renderDetails(record)
+  return <dl>
+    {Object.entries(record).map(([name, value]) => (
+      <React.Fragment key={name}>
+        <dt>{name}</dt>
+        <dd>{formatRecordValue(value)}</dd>
+      </React.Fragment>
+    ))}
+  </dl>
 }

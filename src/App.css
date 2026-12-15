@@ -973,7 +973,7 @@ td .tag {
 
 .shoe-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-template-columns: auto minmax(0, 1fr) max-content;
   align-items: center;
   gap: var(--space-4);
   padding: var(--space-4) var(--space-2);
@@ -990,6 +990,76 @@ td .tag {
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+}
+
+.shoe-review-media {
+  display: flex;
+}
+
+.shoe-photo,
+.shoe-photo-placeholder {
+  width: 6.5rem;
+  height: 4.25rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border-subtle);
+  background: var(--color-bg-surface);
+}
+
+.shoe-photo {
+  object-fit: cover;
+}
+
+.shoe-photo-placeholder {
+  display: grid;
+  place-items: center;
+  font-size: var(--font-size-lg);
+}
+
+.shoe-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.shoe-review-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.shoe-score {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.shoe-review-link {
+  color: var(--color-primary);
+  font-size: var(--font-size-sm);
+  font-weight: var(--font-weight-medium);
+  text-decoration: none;
+}
+
+.shoe-review-link:hover {
+  text-decoration: underline;
+}
+
+.shoe-review-desc {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  max-width: 65ch;
+}
+
+@media (max-width: 480px) {
+  .shoe-photo,
+  .shoe-photo-placeholder {
+    width: 4.5rem;
+    height: 3rem;
+  }
 }
 
 .shoe-empty {
@@ -1024,6 +1094,152 @@ td .tag {
 .shoe-error {
   margin: 0;
   color: var(--color-danger);
+}
+
+/* ==========================================================================
+   Record tables — masaüstünde tablo, mobilde kart listesi
+   ========================================================================== */
+
+.record-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-bottom: var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.record-search input {
+  width: 100%;
+  max-width: 24rem;
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  transition: border-color var(--transition-fast), box-shadow var(--transition-fast);
+}
+
+.record-search input:focus {
+  outline: none;
+  border-color: var(--color-border-focus);
+  box-shadow: var(--focus-ring);
+}
+
+.record-search input::placeholder {
+  color: var(--text-tertiary);
+}
+
+/* Geniş tablo kendi içinde kayar, belge genişliğini artırmaz. */
+.record-table-scroll {
+  overflow-x: auto;
+  min-width: 0;
+}
+
+.record-details summary {
+  min-height: 2.25rem;
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+  cursor: pointer;
+}
+
+.record-details dt {
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.record-details dd {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.record-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.record-pagination button {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--font-size-sm);
+  color: var(--text-primary);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  cursor: pointer;
+}
+
+.record-pagination button:disabled {
+  color: var(--text-tertiary);
+  cursor: not-allowed;
+}
+
+.record-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.record-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+}
+
+.record-card-title {
+  color: var(--text-primary);
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-semibold);
+}
+
+.record-card-subtitle {
+  color: var(--text-secondary);
+  font-size: var(--font-size-sm);
+}
+
+.record-card-fields {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.record-card-field {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.record-card-fields dt {
+  color: var(--text-tertiary);
+  font-size: var(--font-size-xs);
+}
+
+.record-card-fields dd {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--font-size-sm);
+}
+
+/* Uzun veya boşluksuz metin (ör. "8000lumberjackcurve") karttan taşmaz. */
+.record-card-title,
+.record-card-subtitle,
+.record-card-fields dd {
+  overflow-wrap: anywhere;
 }
 
 @media (prefers-color-scheme: dark) {

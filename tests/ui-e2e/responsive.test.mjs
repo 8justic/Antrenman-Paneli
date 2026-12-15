@@ -144,3 +144,117 @@ test('takvim sekmeleri mobilde tek kolona iner', async () => {
     await session.close()
   }
 })
+
+test('mobilde kayıt listesi kart olarak basılır, tablo basılmaz', async () => {
+  const session = await createSession({ viewport: VIEWPORTS.mobil })
+  try {
+    await openDashboard(session.page)
+    for (const label of ['Etkinlikler', 'Fitness', 'Wellness']) {
+      await clickTab(session.page, label)
+      await session.page.waitForSelector('.record-cards .record-card', { timeout: 20000 })
+      assert.equal(await session.page.locator('.record-table table').count(), 0,
+        `${label}: mobilde tablo render edilmemeli`)
+      const overflow = await checkNoHorizontalOverflow(session.page, `mobil-${label}`)
+      assert.ok(overflow.scrollWidth <= overflow.clientWidth + 4,
+        `${label}: yatay taşma scroll=${overflow.scrollWidth} client=${overflow.clientWidth}`)
+    }
+  } finally {
+    await session.close()
+  }
+})
+
+test('masaüstünde tablo kalır, kart basılmaz', async () => {
+  const session = await createSession({ viewport: VIEWPORTS.masaustu })
+  try {
+    await openDashboard(session.page)
+    for (const label of ['Etkinlikler', 'Fitness', 'Wellness']) {
+      await clickTab(session.page, label)
+      await session.page.waitForSelector('.record-table table', { timeout: 20000 })
+      assert.equal(await session.page.locator('.record-cards').count(), 0,
+        `${label}: masaüstünde kart render edilmemeli`)
+    }
+  } finally {
+    await session.close()
+  }
+})
+
+test('kart modu uzun ada, eksik alana ve boş sonuca dayanır', async () => {
+  const session = await createSession({ viewport: VIEWPORTS.mobil })
+  try {
+    await openDashboard(session.page)
+    await clickTab(session.page, 'Etkinlikler')
+    await session.page.waitForSelector('.record-card', { timeout: 20000 })
+
+    // Boşluksuz uzun metin karttan taşmamalı (gerçek Strava adları böyle)
+    const tight = await session.page.evaluate(() => {
+      const noise = 'X'.repeat(80)
+      const targets = [...document.querySelectorAll('.record-card-title, .record-card-fields dd')]
+      targets.slice(0, 6).forEach(el => { el.textContent = noise })
+      const doc = document.documentElement
+      return {
+        clipped: targets
+          .filter(el => el.scrollWidth > el.clientWidth + 2)
+          .map(el => `${el.className} ${el.scrollWidth}>${el.clientWidth}`),
+        pageOverflow: doc.scrollWidth - doc.clientWidth,
+      }
+    })
+    assert.deepEqual(tight.clipped, [], 'kart metni kırpıldı/taştı')
+    assert.ok(tight.pageOverflow <= 4, `uzun metin belgeyi taşırdı: +${tight.pageOverflow}px`)
+
+    // Eksik alan '—' olmalı, 'undefined'/'null' asla görünmemeli
+    const body = await session.page.locator('.record-card').nth(6).innerText()
+      .catch(() => '')
+    const anyCard = body || await session.page.locator('.record-card').first().innerText()
+    assert.ok(!/undefined|null/.test(anyCard), `kartta undefined/null var: ${anyCard.slice(0, 120)}`)
+
+    // Arama eşleşmezse boş durum metni kalır, liste çökmez
+    await session.page.locator('.record-search input').fill('yok-boyle-bir-kayit')
+    await session.page.waitForSelector('.empty-state', { timeout: 10000 })
+    assert.equal(await session.page.locator('.record-card').count(), 0)
+  } finally {
+    await session.close()
+  }
+})
+
+test('639 ve 640 px arasında yalnızca bir düzen render edilir', async () => {
+  const session = await createSession({ viewport: { width: 640, height: 900 } })
+  try {
+    await openDashboard(session.page)
+    await clickTab(session.page, 'Fitness')
+    await session.page.waitForSelector('.record-table table', { timeout: 20000 })
+
+    await session.page.setViewportSize({ width: 390, height: 844 })
+    await session.page.waitForSelector('.record-cards .record-card', { timeout: 20000 })
+    assert.equal(await session.page.locator('.record-table table').count(), 0,
+      'mobilde tablo hâlâ DOM’da')
+
+    await session.page.setViewportSize({ width: 640, height: 900 })
+    await session.page.waitForSelector('.record-table table', { timeout: 20000 })
+    assert.equal(await session.page.locator('.record-cards').count(), 0,
+      'masaüstünde kart listesi hâlâ DOM’da')
+  } finally {
+    await session.close()
+  }
+})
+
+test('kart alan etiketleri gerçek metin, ayrıntılar klavyeyle açılır', async () => {
+  const session = await createSession({ viewport: VIEWPORTS.mobil })
+  try {
+    await openDashboard(session.page)
+    await clickTab(session.page, 'Etkinlikler')
+    await session.page.waitForSelector('.record-card', { timeout: 20000 })
+
+    const labels = await session.page.locator('.record-card').first()
+      .locator('.record-card-fields dt').allInnerTexts()
+    assert.ok(labels.length > 0, 'kartta alan etiketi yok')
+    assert.ok(labels.every(text => text.trim().length > 0), 'kart etiketi boş')
+    assert.equal(await session.page.locator('.record-card-fields dt[aria-hidden="true"]').count(), 0)
+
+    await session.page.locator('.record-card details summary').first().focus()
+    await session.page.keyboard.press('Enter')
+    assert.equal(await session.page.locator('.record-card details[open]').count(), 1,
+      'ayrıntılar klavyeyle açılmadı')
+  } finally {
+    await session.close()
+  }
+})
