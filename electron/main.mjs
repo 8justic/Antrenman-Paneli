@@ -146,7 +146,7 @@ async function startDesktop() {
   console.log('[main] startDesktop: creating credential store...')
   credentialStore = await createStore()
   const coachConfigStore = await createCoachStore()
-  const coachChatStore = await createCoachChatStore()
+  const coachChatStore = await createCoachChatStore({ filePath: credentialPaths.chatPath })
   console.log('[main] startDesktop: credential store created, starting dashboard server...')
 
   const started = await startDashboardServer({
