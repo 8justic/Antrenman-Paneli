@@ -109,6 +109,7 @@ export default function CoachChat({
       setMessages(state.messages || [])
     } catch (err) {
       setMessages(prev => prev.filter(m => m.id !== '__optimistic__'))
+      setInputValue(content)
       setError(
         err.serverUnavailable
           ? 'Yerel API sunucusu kullanılamıyor.'

@@ -16,7 +16,7 @@
   gap: 16px;
   flex-wrap: wrap;
   padding-bottom: 12px;
-  border-bottom: 1px solid var(--color-border-subtle, #e2e8f0);
+  border-bottom: 1px solid var(--color-border-subtle);
 }
 
 .coach-title-row {
@@ -65,7 +65,7 @@
   margin: 0;
   font-size: 1.15rem;
   font-weight: 600;
-  color: var(--text-primary, #1e293b);
+  color: var(--text-primary);
   display: flex;
   align-items: center;
   gap: 8px;
@@ -82,10 +82,10 @@
   align-items: center;
   gap: 6px;
   padding: 8px 16px;
-  border: 1px solid var(--color-border-default, #cbd5e1);
+  border: 1px solid var(--color-border-default);
   border-radius: 8px;
-  background: var(--color-bg-surface, #ffffff);
-  color: var(--text-primary, #334155);
+  background: var(--color-bg-surface);
+  color: var(--text-primary);
   cursor: pointer;
   font-size: 13px;
   font-weight: 500;
@@ -93,18 +93,18 @@
 }
 
 .coach-btn:hover:not(:disabled) {
-  background: var(--color-neutral-100, #f1f5f9);
-  border-color: var(--color-neutral-400, #94a3b8);
+  background: var(--color-neutral-100);
+  border-color: var(--color-neutral-400);
 }
 
 .coach-btn.primary {
-  background: var(--color-primary, #0284c7);
+  background: var(--color-primary);
   color: var(--color-on-primary);
-  border-color: var(--color-primary, #0284c7);
+  border-color: var(--color-primary);
 }
 
 .coach-btn.primary:hover:not(:disabled) {
-  background: var(--color-primary-hover, #0369a1);
+  background: var(--color-primary-hover);
 }
 
 .coach-btn:disabled {
@@ -113,8 +113,8 @@
 }
 
 .coach-setup {
-  background: var(--surface-2, #f8fafc);
-  border: 1px solid var(--border, #e2e8f0);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 20px;
   display: flex;
@@ -127,13 +127,13 @@
   margin: 0;
   font-size: 15px;
   font-weight: 600;
-  color: var(--text-primary, #1e293b);
+  color: var(--text-primary);
 }
 
 .coach-setup p {
   margin: 0;
   font-size: 13px;
-  color: var(--text-secondary, #64748b);
+  color: var(--text-secondary);
 }
 
 .coach-config-form {
@@ -165,11 +165,11 @@
 .coach-model-picker input[type="search"],
 .coach-model-picker select {
   padding: 8px 12px;
-  border: 1px solid var(--color-border-default, #cbd5e1);
+  border: 1px solid var(--color-border-default);
   border-radius: 6px;
   font-size: 13px;
-  background: var(--color-bg-surface, #ffffff);
-  color: var(--text-primary, #1e293b);
+  background: var(--color-bg-surface);
+  color: var(--text-primary);
 }
 
 .coach-config-form input {
@@ -239,9 +239,9 @@
   line-height: 1.7;
   white-space: pre-wrap;
   font-size: 14px;
-  color: var(--text-primary, #1e293b);
-  background: var(--surface-2, #f8fafc);
-  border: 1px solid var(--border, #e2e8f0);
+  color: var(--text-primary);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
   border-radius: 10px;
   padding: 24px;
   min-height: 180px;
@@ -249,12 +249,12 @@
 
 .coach-empty {
   text-align: center;
-  color: var(--text-tertiary, #94a3b8);
+  color: var(--text-tertiary);
   padding: 48px 20px;
   font-size: 14px;
-  border: 2px dashed var(--border, #e2e8f0);
+  border: 2px dashed var(--border);
   border-radius: 10px;
-  background: var(--surface-2, #fafafa);
+  background: var(--surface-2);
 }
 
 @media (max-width: 639px) {
