@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { getCredentialPaths } from './appPaths.js'
 import { createCredentialEncryption } from './credentialEncryption.js'
 import { createCredentialStore, migrateLegacyCredentials } from './credentialStore.js'
+import { createCoachConfigStore } from './coachConfigStore.js'
 import { createDashboardApp } from './app.js'
 import { startDashboardServer } from './start.js'
 
@@ -46,6 +47,12 @@ const credentialStore = createCredentialStore({
 // Attach encryption instance to store for key rotation endpoint
 credentialStore._encryption = credentialEncryption
 
+const coachConfigStore = createCoachConfigStore({
+  filePath: credentialPaths.coachConfigPath,
+  encrypt: credentialEncryption.encrypt,
+  decrypt: credentialEncryption.decrypt,
+})
+
 const app = createDashboardApp({
   credentialStore,
   authToken: '',
@@ -68,6 +75,7 @@ async function start() {
 
   const started = await startDashboardServer({
     credentialStore,
+    coachConfigStore,
     authToken: '',
     staticDir: '',
     allowedOrigins,

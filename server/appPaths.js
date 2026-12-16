@@ -30,6 +30,7 @@ export function getCredentialPaths({
     // made each save wipe the other, breaking the Strava "Ayakkabılar" tab.
     multiFilePath: path.join(directory, 'providers.json'),
     keyPath: path.join(directory, 'credential.key'),
+    coachConfigPath: path.join(directory, 'coach-llm.json'),
     legacyFilePath: overrideDirectory || !rootDir ? '' : path.join(rootDir, '.local', 'credentials.json'),
   }
 }

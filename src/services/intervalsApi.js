@@ -208,6 +208,10 @@ async function request(path, options = {}) {
   return payload
 }
 
+export async function requestDashboardApi(path, options = {}) {
+  return request(path, options)
+}
+
 // New multi-provider API functions
 export async function getActivities(signal) {
   if (isShareableMode()) return requestDashboardData(signal)

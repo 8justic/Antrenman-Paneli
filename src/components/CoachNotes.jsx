@@ -1,6 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
-import { generateCoachNotes, testLLMConnection, setCoachLLMEndpoint, setCoachLLMApiKey, setCoachLLMModel } from '../utils/coachNotes';
+import {
+  fetchCoachModels,
+  generateCoachNotes,
+  loadCoachConfig,
+  saveCoachConfig,
+  testLLMConnection,
+} from '../utils/coachNotes';
 import './CoachNotes.css';
 
 const PROVIDER_PRESETS = [
@@ -29,40 +35,187 @@ export default function CoachNotes({
 }) {
   const [notes, setNotes] = useState('');
   const [loading, setLoading] = useState(false);
+  const [statusText, setStatusText] = useState('');
   const [error, setError] = useState('');
+
+  const [configLoading, setConfigLoading] = useState(true);
+  const [configSaving, setConfigSaving] = useState(false);
+  const [testing, setTesting] = useState(false);
+  const [configServer, setConfigServer] = useState(true);
   const [llmConfigured, setLlmConfigured] = useState(false);
   const [showConfig, setShowConfig] = useState(false);
+
   const [endpoint, setEndpoint] = useState('');
   const [apiKey, setApiKey] = useState('');
+  const [hasSavedKey, setHasSavedKey] = useState(false);
   const [model, setModel] = useState('');
   const [selectedProvider, setSelectedProvider] = useState('custom');
 
+  const [models, setModels] = useState([]);
+  const [modelsLoading, setModelsLoading] = useState(false);
+  const [modelFilter, setModelFilter] = useState('');
+  const [configMessage, setConfigMessage] = useState('');
+  const [configError, setConfigError] = useState('');
+
+  function applyConfig(config) {
+    const nextEndpoint = config?.endpoint || '';
+    const nextModel = config?.model || '';
+    const useServer = config?.server !== false;
+
+    setEndpoint(nextEndpoint);
+    setModel(nextModel);
+    setConfigServer(useServer);
+    setHasSavedKey(Boolean(config?.hasApiKey));
+    setApiKey(useServer ? '' : (config?.apiKey || ''));
+    setLlmConfigured(Boolean(config?.configured));
+    setShowConfig(!config?.configured);
+
+    const preset = PROVIDER_PRESETS.find(item => item.endpoint && item.endpoint === nextEndpoint);
+    setSelectedProvider(preset ? preset.id : 'custom');
+  }
+
   useEffect(() => {
-    const configured = !!(
-      (import.meta.env.VITE_LLM_ENDPOINT && import.meta.env.VITE_LLM_API_KEY) ||
-      (typeof window !== 'undefined' && localStorage.getItem('coach_llm_endpoint') && localStorage.getItem('coach_llm_api_key'))
-    );
-    setLlmConfigured(configured);
-    setShowConfig(!configured);
-    setEndpoint(localStorage.getItem('coach_llm_endpoint') || '');
-    setApiKey(localStorage.getItem('coach_llm_api_key') || '');
-    setModel(localStorage.getItem('coach_llm_model') || 'llama3.1:8b');
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const config = await loadCoachConfig();
+        if (!cancelled) applyConfig(config);
+      } catch (err) {
+        if (!cancelled) setConfigError(err.message || 'AI koç yapılandırması okunamadı.');
+      } finally {
+        if (!cancelled) setConfigLoading(false);
+      }
+    })();
+
+    return () => { cancelled = true; };
   }, []);
 
-  const handleProviderChange = (e) => {
-    const providerId = e.target.value;
+  const filteredModels = useMemo(() => {
+    const query = modelFilter.trim().toLocaleLowerCase('tr-TR');
+    if (!query) return models;
+    return models.filter(id => id.toLocaleLowerCase('tr-TR').includes(query));
+  }, [models, modelFilter]);
+
+  const handleProviderChange = (event) => {
+    const providerId = event.target.value;
     setSelectedProvider(providerId);
     const preset = PROVIDER_PRESETS.find(p => p.id === providerId);
-    if (preset && preset.endpoint) {
+    if (preset?.endpoint) {
       setEndpoint(preset.endpoint);
       setModel(preset.model);
+    }
+    setModels([]);
+    setModelFilter('');
+    setConfigMessage('');
+    setConfigError('');
+  };
+
+  const persistConfig = async ({ silent = false } = {}) => {
+    const result = await saveCoachConfig({
+      endpoint,
+      model,
+      apiKey: apiKey.trim() ? apiKey.trim() : undefined,
+    });
+
+    setConfigServer(result.server !== false);
+    setHasSavedKey(Boolean(result.hasApiKey));
+    setLlmConfigured(Boolean(result.configured));
+    setApiKey(result.server !== false ? '' : (result.apiKey || ''));
+
+    if (!silent) {
+      setConfigMessage('Ayarlar kaydedildi.');
+      setConfigError('');
+    }
+    return result;
+  };
+
+  const handleSaveConfig = async () => {
+    setConfigSaving(true);
+    setConfigMessage('');
+    setConfigError('');
+    try {
+      await persistConfig();
+    } catch (err) {
+      setConfigError(err.message || 'Ayarlar kaydedilemedi.');
+    } finally {
+      setConfigSaving(false);
+    }
+  };
+
+  const handleTest = async () => {
+    setTesting(true);
+    setConfigMessage('');
+    setConfigError('');
+
+    try {
+      const result = await testLLMConnection({
+        endpoint,
+        apiKey: apiKey.trim() ? apiKey.trim() : undefined,
+        model,
+      });
+
+      if (result.ok) {
+        const latency = Number.isFinite(result.latencyMs) ? ` (${result.latencyMs} ms)` : '';
+        const modelNote = result.modelAvailable === false
+          ? ' — seçilen model sağlayıcının listesinde görünmüyor.'
+          : '';
+        setConfigMessage(`Bağlantı başarılı${latency}.${modelNote}`);
+      } else {
+        setConfigError(result.error || `Bağlantı kurulamadı (${result.status || 'bilinmeyen hata'}).`);
+      }
+    } catch (err) {
+      setConfigError(err.message || 'Bağlantı testi başarısız.');
+    } finally {
+      setTesting(false);
+    }
+  };
+
+  const handleFetchModels = async () => {
+    if (!endpoint.trim()) {
+      setConfigError('Önce endpoint adresini girin.');
+      return;
+    }
+
+    setModelsLoading(true);
+    setConfigMessage('');
+    setConfigError('');
+
+    try {
+      const list = await fetchCoachModels({
+        endpoint,
+        apiKey: apiKey.trim() ? apiKey.trim() : undefined,
+      });
+      setModels(list);
+      setModelFilter('');
+
+      if (list.length === 0) {
+        setConfigError('Sağlayıcı model listesi döndürmedi. Model adını elle yazabilirsiniz.');
+      } else {
+        setConfigMessage(`${list.length} model bulundu. Listeden seçebilir veya model adını yazabilirsiniz.`);
+      }
+    } catch (err) {
+      setConfigError(err.message || 'Model listesi alınamadı.');
+    } finally {
+      setModelsLoading(false);
     }
   };
 
   const handleGenerate = async () => {
+    if (!endpoint.trim() || !model.trim()) {
+      setError('Önce endpoint ve model bilgilerini girin.');
+      setShowConfig(true);
+      return;
+    }
+
     setLoading(true);
     setError('');
+    setStatusText('Koç notları isteniyor...');
+
     try {
+      // Kullanıcı ayarları kaydetmeden "Oluştur"a bastıysa önce kaydet.
+      await persistConfig({ silent: true });
+
       const result = await generateCoachNotes({
         weeklySummary,
         loadModel,
@@ -75,34 +228,21 @@ export default function CoachNotes({
         endpoint: endpoint || undefined,
         apiKey: apiKey || undefined,
         model: model || undefined,
-        onProgress: (p) => {
-          if (p.stage === 'request') setError('Koç notları isteniyor...');
+        onProgress: (progress) => {
+          if (progress?.message) setStatusText(progress.message);
         },
       });
+
       setNotes(result);
+      setLlmConfigured(true);
+      setStatusText('');
       onNotesGenerated?.(result);
     } catch (err) {
       setError(err.message || 'Koç notları oluşturulamadı');
+      setStatusText('');
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleTest = async () => {
-    const result = await testLLMConnection({ endpoint, apiKey, model });
-    if (result.ok) {
-      setLlmConfigured(true);
-      alert('LLM bağlantısı başarılı!');
-    } else {
-      alert(`LLM bağlantı hatası: ${result.error || result.status}`);
-    }
-  };
-
-  const handleSaveConfig = () => {
-    if (endpoint) setCoachLLMEndpoint(endpoint);
-    if (apiKey) setCoachLLMApiKey(apiKey);
-    if (model) setCoachLLMModel(model);
-    setLlmConfigured(!!endpoint && !!apiKey);
   };
 
   return (
@@ -120,7 +260,7 @@ export default function CoachNotes({
           <button
             className={`coach-btn primary ${loading ? 'loading' : ''}`}
             onClick={handleGenerate}
-            disabled={loading}
+            disabled={loading || configLoading}
           >
             {loading ? '⏳ Oluşturuluyor…' : 'Notları Oluştur'}
           </button>
@@ -130,57 +270,132 @@ export default function CoachNotes({
       {showConfig && (
         <div className="coach-setup">
           <h3>LLM / Yapay Zeka Sağlayıcı Yapılandırması</h3>
-          <p>Kullanmak istediğiniz modeli seçin veya özel endpoint girin:</p>
-          <div style={{ marginBottom: 12 }}>
-            <label style={{ display: 'block', fontSize: 12, marginBottom: 4, fontWeight: 500 }}>Sağlayıcı Şablonu:</label>
-            <select
-              value={selectedProvider}
-              onChange={handleProviderChange}
-              style={{ padding: '8px 12px', borderRadius: 6, border: '1px solid var(--color-border, #ddd)', width: '100%', maxWidth: 360, fontSize: 13 }}
-            >
+          <p>Kullanmak istediğiniz sağlayıcıyı seçin, endpoint ve model bilgilerini girin.</p>
+
+          <div className="coach-provider-row">
+            <label htmlFor="coach-provider">Sağlayıcı Şablonu:</label>
+            <select id="coach-provider" value={selectedProvider} onChange={handleProviderChange}>
               {PROVIDER_PRESETS.map(p => (
                 <option key={p.id} value={p.id}>{p.name}</option>
               ))}
             </select>
           </div>
+
           <div className="coach-config-form">
             <input
               type="text"
-              placeholder="Endpoint (örn: https://openrouter.ai/api/v1/chat/completions)"
+              placeholder="Endpoint (örn: https://integrate.api.nvidia.com/v1/chat/completions)"
               value={endpoint}
               onChange={e => setEndpoint(e.target.value)}
+              aria-label="LLM endpoint adresi"
+              spellCheck={false}
             />
             <input
               type="password"
-              placeholder="API Anahtarı (API Key)"
+              placeholder={hasSavedKey ? 'Kayıtlı anahtar — değiştirmek için yeni anahtar girin' : 'API Anahtarı (API Key)'}
               value={apiKey}
               onChange={e => setApiKey(e.target.value)}
+              aria-label="LLM API anahtarı"
+              autoComplete="new-password"
+              spellCheck={false}
             />
             <input
               type="text"
-              placeholder="Model (örn: meta-llama/llama-3.3-70b-instruct)"
+              placeholder="Model (örn: meta/llama-3.1-70b-instruct)"
               value={model}
               onChange={e => setModel(e.target.value)}
+              aria-label="LLM model adı"
+              spellCheck={false}
             />
-            <button className="coach-btn" onClick={handleSaveConfig}>Kaydet</button>
-            <button className="coach-btn" onClick={handleTest}>Bağlantıyı Test Et</button>
           </div>
+
+          {hasSavedKey && (
+            <p className="coach-hint coach-key-state">
+              🔐 API anahtarı {configServer ? 'bu cihazda şifreli olarak kayıtlı' : 'bu tarayıcıda kayıtlı'}.
+              Değiştirmek için yeni bir anahtar girin; boş bırakırsanız kayıtlı anahtar kullanılır.
+            </p>
+          )}
+
+          <p className="coach-hint">
+            {configServer
+              ? 'Anahtar istemciye geri gönderilmez; model listesi ve LLM istekleri yerel API üzerinden sağlayıcıya iletilir.'
+              : 'Yerel API sunucusu bulunamadı; anahtar tarayıcıda saklanır ve istekler doğrudan gönderilir. Bazı sağlayıcılar CORS nedeniyle tarayıcıdan reddedebilir.'}
+          </p>
+
+          <div className="coach-model-picker">
+            <div className="coach-model-row">
+              <button
+                className="coach-btn"
+                onClick={handleFetchModels}
+                disabled={modelsLoading || configLoading || !endpoint.trim()}
+              >
+                {modelsLoading ? '⏳ Modeller alınıyor…' : '🔄 Modelleri Getir'}
+              </button>
+              {models.length > 0 && (
+                <span className="coach-hint">{models.length} model</span>
+              )}
+            </div>
+
+            {models.length > 0 && (
+              <>
+                <input
+                  type="search"
+                  placeholder="Model listesinde ara… (örn: llama, qwen)"
+                  value={modelFilter}
+                  onChange={e => setModelFilter(e.target.value)}
+                  aria-label="Model listesinde ara"
+                />
+                <select
+                  value={models.includes(model) ? model : ''}
+                  onChange={e => { if (e.target.value) setModel(e.target.value); }}
+                  aria-label="Model seç"
+                >
+                  <option value="">Model seçin…</option>
+                  {filteredModels.map(id => (
+                    <option key={id} value={id}>{id}</option>
+                  ))}
+                </select>
+                {filteredModels.length === 0 && (
+                  <p className="coach-hint">Eşleşen model yok.</p>
+                )}
+              </>
+            )}
+          </div>
+
+          <div className="coach-config-actions">
+            <button
+              className="coach-btn primary"
+              onClick={handleSaveConfig}
+              disabled={configSaving || configLoading}
+            >
+              {configSaving ? '⏳ Kaydediliyor…' : '💾 Kaydet'}
+            </button>
+            <button
+              className="coach-btn"
+              onClick={handleTest}
+              disabled={testing || configLoading}
+            >
+              {testing ? '⏳ Test ediliyor…' : '🔌 Bağlantıyı Test Et'}
+            </button>
+          </div>
+
+          {configMessage && <div className="coach-status" role="status">{configMessage}</div>}
+          {configError && <div className="coach-error" role="alert">{configError}</div>}
         </div>
       )}
 
-      {error && !loading && (
-        <div className="coach-error">{error}</div>
-      )}
+      {statusText && <div className="coach-status" role="status">{statusText}</div>}
+      {error && !loading && <div className="coach-error" role="alert">{error}</div>}
 
       {notes ? (
         <div className="coach-content">{notes}</div>
       ) : (
         <div className="coach-empty">
-          {llmConfigured && !loading ? (
-            'Notları oluşturmak için "Notları Oluştur" butonuna basın.'
-          ) : (
-            'LLM yapılandırıldıktan sonra notlar burada görünecek.'
-          )}
+          {configLoading
+            ? 'AI koç yapılandırması yükleniyor…'
+            : llmConfigured && !loading
+              ? 'Notları oluşturmak için "Notları Oluştur" butonuna basın.'
+              : 'Endpoint ve model kaydedildikten sonra notlar burada görünecek.'}
         </div>
       )}
     </div>

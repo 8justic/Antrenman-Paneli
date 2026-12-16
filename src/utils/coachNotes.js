@@ -2,7 +2,14 @@
  * LLM-Powered Coach Notes
  * Generates structured training insights from weekly summary + fitness trends + wellness + race calendar
  * Supports local (Ollama/vLLM via freellmapi) or remote (OpenAI-compatible) endpoints
+ *
+ * API anahtarı masaüstü/yerel sunucuda şifreli saklanır. İstemci yalnızca
+ * yapılandırmanın var olup olmadığını görür; LLM çağrıları yerel API üzerinden
+ * proxy'lenir (CSP/CORS engellerini aşmak için).
  */
+
+import { requestDashboardApi } from '../services/intervalsApi.js'
+import { toModelsEndpoint } from '../../server/coachLlm.js'
 
 const DEFAULT_PROMPT_TEMPLATE = `Sen deneyimli bir antrenman koçusun. Sporculuk verilerini analiz edip, yapıcı, eyleme geçirilebilir ve kişiselleştirilmiş notlar üret.
 
@@ -36,10 +43,262 @@ const DEFAULT_PROMPT_TEMPLATE = `Sen deneyimli bir antrenman koçusun. Sporculuk
 
 // Default local LLM endpoint (freellmapi / Ollama)
 const DEFAULT_LOCAL_ENDPOINT = 'http://localhost:11434/v1/chat/completions';
-const DEFAULT_REMOTE_ENDPOINT = 'https://api.openai.com/v1/chat/completions';
+
+const COACH_CONFIG_PATH = '/api/coach/config'
+const COACH_MODELS_PATH = '/api/coach/models'
+const COACH_TEST_PATH = '/api/coach/test'
+const COACH_COMPLETE_PATH = '/api/coach/complete'
+
+const LOCAL_STORAGE_KEYS = {
+  endpoint: 'coach_llm_endpoint',
+  apiKey: 'coach_llm_api_key',
+  model: 'coach_llm_model',
+}
 
 let cache = new Map();
 const CACHE_TTL = 1000 * 60 * 30; // 30 minutes
+let serverMode = null; // null = henüz bilinmiyor, true = yerel API var, false = yok
+
+function isShareableMode() {
+  return globalThis.window?.__SHAREABLE_DASHBOARD__ === true
+}
+
+function createServerUnavailableError() {
+  const error = new Error('Yerel API sunucusu kullanılamıyor.')
+  error.serverUnavailable = true
+  return error
+}
+
+async function requestServer(path, options = {}) {
+  if (isShareableMode()) throw createServerUnavailableError()
+  if (serverMode === false) throw createServerUnavailableError()
+
+  try {
+    const result = await requestDashboardApi(path, options)
+    serverMode = true
+    return result
+  } catch (error) {
+    const status = Number(error?.status)
+    // Ağ hatası veya eski/kullanılamayan sunucu: doğrudan tarayıcı moduna düş.
+    if (!status || status === 404 || status === 503) {
+      serverMode = false
+      error.serverUnavailable = true
+    }
+    throw error
+  }
+}
+
+function readLocalCoachConfig() {
+  if (typeof window === 'undefined' || !window.localStorage) {
+    return { endpoint: '', model: '', apiKey: '' }
+  }
+  try {
+    return {
+      endpoint: localStorage.getItem(LOCAL_STORAGE_KEYS.endpoint) || '',
+      model: localStorage.getItem(LOCAL_STORAGE_KEYS.model) || '',
+      apiKey: localStorage.getItem(LOCAL_STORAGE_KEYS.apiKey) || '',
+    }
+  } catch {
+    return { endpoint: '', model: '', apiKey: '' }
+  }
+}
+
+function writeLocalCoachConfig({ endpoint, model, apiKey }) {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  try {
+    if (endpoint !== undefined) localStorage.setItem(LOCAL_STORAGE_KEYS.endpoint, endpoint)
+    if (model !== undefined) localStorage.setItem(LOCAL_STORAGE_KEYS.model, model)
+    if (apiKey !== undefined) localStorage.setItem(LOCAL_STORAGE_KEYS.apiKey, apiKey)
+  } catch {
+    // Depolama kapalıysa sessizce devam et.
+  }
+}
+
+function clearLocalApiKey() {
+  if (typeof window === 'undefined' || !window.localStorage) return
+  try {
+    localStorage.removeItem(LOCAL_STORAGE_KEYS.apiKey)
+  } catch {
+    // yoksay
+  }
+}
+
+function toLocalConfigInfo(local) {
+  return {
+    server: false,
+    configured: Boolean(local.endpoint && local.model),
+    endpoint: local.endpoint,
+    model: local.model,
+    hasApiKey: Boolean(local.apiKey),
+    apiKey: local.apiKey,
+  }
+}
+
+/**
+ * Kayıtlı AI koç yapılandırmasını yükler. Yerel API varsa şifreli depodan
+ * (anahtar istemciye dönmez), yoksa eski localStorage ayarlarından okur.
+ */
+export async function loadCoachConfig() {
+  const local = readLocalCoachConfig()
+
+  try {
+    const info = await requestServer(COACH_CONFIG_PATH)
+
+    // Eski sürümden kalan localStorage anahtarını bir kez şifreli depoya taşı.
+    if (!info?.configured && !info?.hasApiKey && local.endpoint && local.apiKey) {
+      try {
+        const migrated = await requestServer(COACH_CONFIG_PATH, {
+          method: 'PUT',
+          body: JSON.stringify({
+            endpoint: local.endpoint,
+            model: local.model || undefined,
+            apiKey: local.apiKey,
+          }),
+        })
+        clearLocalApiKey()
+        return { ...migrated, server: true, apiKey: '' }
+      } catch {
+        // Geçiş başarısızsa yerel ayarlarla devam et.
+      }
+    }
+
+    return { ...info, server: true, apiKey: '' }
+  } catch (error) {
+    if (!error?.serverUnavailable) throw error
+    return toLocalConfigInfo(local)
+  }
+}
+
+/**
+ * Yapılandırmayı kaydeder. apiKey boş bırakılırsa kayıtlı anahtar korunur.
+ */
+export async function saveCoachConfig({ endpoint, model, apiKey } = {}) {
+  const trimmedKey = String(apiKey || '').trim()
+  const payload = {}
+  if (endpoint !== undefined) payload.endpoint = endpoint
+  if (model !== undefined) payload.model = model
+  if (trimmedKey) payload.apiKey = trimmedKey
+
+  try {
+    const info = await requestServer(COACH_CONFIG_PATH, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    })
+    return { ...info, server: true, apiKey: '' }
+  } catch (error) {
+    if (!error?.serverUnavailable) throw error
+
+    const local = readLocalCoachConfig()
+    const next = {
+      endpoint: endpoint !== undefined ? endpoint : local.endpoint,
+      model: model !== undefined ? model : local.model,
+      apiKey: trimmedKey || local.apiKey,
+    }
+    writeLocalCoachConfig(next)
+    return toLocalConfigInfo(next)
+  }
+}
+
+/**
+ * Sağlayıcının OpenAI uyumlu model listesini getirir.
+ */
+export async function fetchCoachModels({ endpoint, apiKey } = {}) {
+  const trimmedKey = String(apiKey || '').trim()
+  const payload = {}
+  if (endpoint) payload.endpoint = endpoint
+  if (trimmedKey) payload.apiKey = trimmedKey
+
+  try {
+    const result = await requestServer(COACH_MODELS_PATH, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+    return Array.isArray(result?.models) ? result.models : []
+  } catch (error) {
+    if (!error?.serverUnavailable) throw error
+
+    const local = readLocalCoachConfig()
+    const modelsEndpoint = toModelsEndpoint(endpoint || local.endpoint)
+    const key = trimmedKey || local.apiKey
+    const headers = { Accept: 'application/json' }
+    if (key) headers.Authorization = `Bearer ${key}`
+
+    let response
+    try {
+      response = await fetch(modelsEndpoint, { headers })
+    } catch {
+      throw new Error('Model listesi alınamadı. Yerel API sunucusunu ve sağlayıcı bağlantısını kontrol edin.')
+    }
+    if (!response.ok) {
+      throw new Error(`Model listesi alınamadı (${response.status}).`)
+    }
+
+    const body = await response.json().catch(() => null)
+    const entries = Array.isArray(body) ? body : Array.isArray(body?.data) ? body.data : []
+    const models = entries
+      .map(entry => (typeof entry === 'string' ? entry : entry?.id))
+      .filter(value => typeof value === 'string')
+      .map(value => value.trim())
+      .filter(Boolean)
+    return [...new Set(models)].sort((a, b) => a.localeCompare(b))
+  }
+}
+
+/**
+ * Bağlantıyı test eder. Yerel API varsa sunucu üzerinden (CORS/CSP engelsiz),
+ * yoksa doğrudan tarayıcıdan dener.
+ */
+export async function testLLMConnection(options = {}) {
+  const { endpoint, apiKey, model } = options
+  const trimmedKey = String(apiKey || '').trim()
+  const payload = {}
+  if (endpoint) payload.endpoint = endpoint
+  if (trimmedKey) payload.apiKey = trimmedKey
+  if (model) payload.model = model
+
+  try {
+    const result = await requestServer(COACH_TEST_PATH, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    })
+    return result && typeof result === 'object'
+      ? result
+      : { ok: false, error: 'Bağlantı testi başarısız.' }
+  } catch (error) {
+    if (!error?.serverUnavailable) {
+      return {
+        ok: false,
+        status: error?.status || 0,
+        error: error?.message || 'Bağlantı kurulamadı.',
+      }
+    }
+  }
+
+  const local = readLocalCoachConfig()
+  const testEndpoint = endpoint || local.endpoint || getDefaultEndpoint()
+  const testKey = trimmedKey || local.apiKey
+  const testModel = model || local.model || getDefaultModel()
+
+  try {
+    const response = await fetch(testEndpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(testKey ? { Authorization: `Bearer ${testKey}` } : {}),
+      },
+      body: JSON.stringify({
+        model: testModel,
+        messages: [{ role: 'user', content: 'Test' }],
+        max_tokens: 5,
+      }),
+      signal: AbortSignal.timeout(10000),
+    })
+
+    return { ok: response.ok, status: response.status }
+  } catch (err) {
+    return { ok: false, error: err.message }
+  }
+}
 
 /**
  * Generate coach notes from structured data
@@ -49,8 +308,8 @@ const CACHE_TTL = 1000 * 60 * 30; // 30 minutes
  */
 export async function generateCoachNotes(data = {}, options = {}) {
   const {
-    endpoint = getDefaultEndpoint(),
-    apiKey = getApiKey(),
+    endpoint,
+    apiKey,
     model = getDefaultModel(),
     temperature = 0.3,
     useCache = true,
@@ -67,25 +326,38 @@ export async function generateCoachNotes(data = {}, options = {}) {
     }
   }
 
-  // Prepare data summary
-  const dataSummary = buildDataSummary(data);
+  // Prepare data summary and messages
+  const prompt = buildCoachPrompt(data, promptTemplate);
+  const messages = [
+    { role: 'system', content: 'Sen bir antrenman koçusun. Verilere dayalı, eyleme geçirilebilir, samimi Türkçe notlar üret.' },
+    { role: 'user', content: prompt },
+  ];
 
-  // Fill template
-  const prompt = promptTemplate.replace('{{DATA_SUMMARY}}', dataSummary);
+  if (onProgress) onProgress({ stage: 'request', message: 'Koç notları isteniyor...' });
 
-  // Call LLM
-  const response = await callLLM({
-    endpoint,
-    apiKey,
-    model,
-    messages: [
-      { role: 'system', content: 'Sen bir antrenman koçusun. Verilere dayalı, eyleme geçirilebilir, samimi Türkçe notlar üret.' },
-      { role: 'user', content: prompt },
-    ],
-    temperature,
-    maxTokens: 800,
-    onProgress,
-  });
+  let response
+  try {
+    const result = await requestServer(COACH_COMPLETE_PATH, {
+      method: 'POST',
+      body: JSON.stringify({ model, messages, temperature, maxTokens: 800 }),
+    })
+    const content = String(result?.content || '').trim()
+    if (!content) throw new Error('LLM boş yanıt döndürdü')
+    response = content
+  } catch (error) {
+    if (!error?.serverUnavailable) throw error
+    response = await callLLM({
+      endpoint: endpoint || getDefaultEndpoint(),
+      apiKey: apiKey || getApiKey(),
+      model,
+      messages,
+      temperature,
+      maxTokens: 800,
+      onProgress,
+    })
+  }
+
+  if (onProgress) onProgress({ stage: 'done', message: 'Tamamlandı' })
 
   if (useCache) {
     cache.set(cacheKey, { value: response, timestamp: Date.now() });
@@ -97,6 +369,14 @@ export async function generateCoachNotes(data = {}, options = {}) {
   }
 
   return response;
+}
+
+/**
+ * Build the user prompt from structured data.
+ */
+export function buildCoachPrompt(data = {}, promptTemplate = DEFAULT_PROMPT_TEMPLATE) {
+  const template = String(promptTemplate || DEFAULT_PROMPT_TEMPLATE)
+  return template.replace('{{DATA_SUMMARY}}', buildDataSummary(data))
 }
 
 /**
@@ -199,7 +479,8 @@ function buildDataSummary(data) {
 }
 
 /**
- * Call LLM endpoint (OpenAI-compatible)
+ * Call LLM endpoint (OpenAI-compatible) directly from the browser.
+ * Used only when no local API server is available (e.g. static/shareable build).
  */
 async function callLLM({ endpoint, apiKey, model, messages, temperature, maxTokens, onProgress }) {
   const headers = {
@@ -267,7 +548,7 @@ function getDefaultEndpoint() {
   }
   // Check localStorage for user-configured endpoint
   if (typeof window !== 'undefined') {
-    const stored = localStorage.getItem('coach_llm_endpoint');
+    const stored = localStorage.getItem(LOCAL_STORAGE_KEYS.endpoint);
     if (stored) return stored;
   }
   return DEFAULT_LOCAL_ENDPOINT;
@@ -281,7 +562,7 @@ function getApiKey() {
     return import.meta.env.VITE_LLM_API_KEY;
   }
   if (typeof window !== 'undefined') {
-    return localStorage.getItem('coach_llm_api_key') || '';
+    return localStorage.getItem(LOCAL_STORAGE_KEYS.apiKey) || '';
   }
   return '';
 }
@@ -294,7 +575,7 @@ function getDefaultModel() {
     return import.meta.env.VITE_LLM_MODEL;
   }
   if (typeof window !== 'undefined') {
-    return localStorage.getItem('coach_llm_model') || 'llama3.1:8b';
+    return localStorage.getItem(LOCAL_STORAGE_KEYS.model) || 'llama3.1:8b';
   }
   return 'llama3.1:8b';
 }
@@ -323,55 +604,22 @@ export function clearCoachNotesCache() {
 }
 
 /**
- * Set custom endpoint (persists to localStorage)
+ * @deprecated Yerel API varsa doğrudan localStorage'a yazmayın; saveCoachConfig kullanın.
  */
 export function setCoachLLMEndpoint(endpoint) {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('coach_llm_endpoint', endpoint);
-  }
+  writeLocalCoachConfig({ endpoint: String(endpoint || '') })
 }
 
 /**
- * Set API key (persists to localStorage)
+ * @deprecated Yerel API varsa doğrudan localStorage'a yazmayın; saveCoachConfig kullanın.
  */
 export function setCoachLLMApiKey(apiKey) {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('coach_llm_api_key', apiKey);
-  }
+  writeLocalCoachConfig({ apiKey: String(apiKey || '') })
 }
 
 /**
- * Set model (persists to localStorage)
+ * @deprecated Yerel API varsa doğrudan localStorage'a yazmayın; saveCoachConfig kullanın.
  */
 export function setCoachLLMModel(model) {
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('coach_llm_model', model);
-  }
-}
-
-/**
- * Test LLM connection
- */
-export async function testLLMConnection(options = {}) {
-  const { endpoint = getDefaultEndpoint(), apiKey = getApiKey(), model = getDefaultModel() } = options;
-
-  try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(apiKey && { 'Authorization': `Bearer ${apiKey}` }),
-      },
-      body: JSON.stringify({
-        model,
-        messages: [{ role: 'user', content: 'Test' }],
-        max_tokens: 5,
-      }),
-      signal: AbortSignal.timeout(10000),
-    });
-
-    return { ok: response.ok, status: response.status };
-  } catch (err) {
-    return { ok: false, error: err.message };
-  }
+  writeLocalCoachConfig({ model: String(model || '') })
 }

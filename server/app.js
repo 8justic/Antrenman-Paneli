@@ -10,6 +10,7 @@ import { generateShareToken, verifyShareToken, checkRouteAllowed } from '../src/
 import { getRunningNews } from './newsFeed.js'
 import { getWeatherForecast } from './weatherService.js'
 import { getRunRepeatShoeInfo } from './runRepeat.js'
+import { createCoachLlmService, normalizeChatEndpoint } from './coachLlm.js'
 
 const DEFAULT_ORIGINS = [
   'http://localhost:3000',
@@ -166,6 +167,100 @@ function sendUpstreamFailure(response, { status, error, label, message }) {
   return response.status(status >= 400 && status < 500 ? status : 502).json({ error: message })
 }
 
+const COACH_ENDPOINT_MAX_LENGTH = 500
+const COACH_MODEL_MAX_LENGTH = 200
+const COACH_API_KEY_MAX_LENGTH = 500
+
+function readCoachText(value, { label, maxLength }) {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'string') throw new TypeError(`${label} metin olmalı.`)
+  const text = value.trim()
+  if (text.length > maxLength) throw new TypeError(`${label} çok uzun.`)
+  return text
+}
+
+function buildCoachConfigPatch(body) {
+  const patch = {}
+  if (Object.prototype.hasOwnProperty.call(body, 'endpoint')) {
+    const endpoint = readCoachText(body.endpoint, {
+      label: 'Endpoint',
+      maxLength: COACH_ENDPOINT_MAX_LENGTH,
+    }) || ''
+    patch.endpoint = endpoint ? normalizeChatEndpoint(endpoint) : ''
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'model')) {
+    patch.model = readCoachText(body.model, {
+      label: 'Model',
+      maxLength: COACH_MODEL_MAX_LENGTH,
+    }) || ''
+  }
+  if (Object.prototype.hasOwnProperty.call(body, 'apiKey')) {
+    patch.apiKey = readCoachText(body.apiKey, {
+      label: 'API anahtarı',
+      maxLength: COACH_API_KEY_MAX_LENGTH,
+    }) || ''
+  }
+  return patch
+}
+
+function resolveCoachRequestConfig(body, stored) {
+  const requestBody = body && typeof body === 'object' ? body : {}
+  const endpointOverride = readCoachText(requestBody.endpoint, {
+    label: 'Endpoint',
+    maxLength: COACH_ENDPOINT_MAX_LENGTH,
+  })
+  const endpoint = normalizeChatEndpoint(endpointOverride || stored?.endpoint || '')
+
+  const apiKeyOverride = readCoachText(requestBody.apiKey, {
+    label: 'API anahtarı',
+    maxLength: COACH_API_KEY_MAX_LENGTH,
+  })
+  // Farklı endpoint'e geçildiğinde kayıtlı anahtarı yeni sağlayıcıya gönderme.
+  const apiKey = apiKeyOverride || (endpoint === (stored?.endpoint || '') ? stored?.apiKey || '' : '')
+
+  const modelOverride = readCoachText(requestBody.model, {
+    label: 'Model',
+    maxLength: COACH_MODEL_MAX_LENGTH,
+  })
+  const model = modelOverride !== undefined ? modelOverride : (stored?.model || '')
+
+  return { endpoint, apiKey, model }
+}
+
+function parseCoachMessages(value) {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new TypeError('Mesaj listesi gerekli.')
+  }
+  if (value.length > 12) {
+    throw new TypeError('Çok fazla mesaj gönderildi.')
+  }
+  return value.map(message => {
+    const role = String(message?.role || '').trim()
+    const content = typeof message?.content === 'string' ? message.content : ''
+    if (!['system', 'user', 'assistant'].includes(role)) {
+      throw new TypeError('Mesaj rolü geçersiz.')
+    }
+    if (!content.trim()) {
+      throw new TypeError('Mesaj içeriği boş olamaz.')
+    }
+    if (content.length > 20000) {
+      throw new TypeError('Mesaj içeriği çok uzun.')
+    }
+    return { role, content }
+  })
+}
+
+function sendCoachFailure(response, error, logger) {
+  if (error instanceof TypeError) {
+    return response.status(400).json({ error: error.message })
+  }
+  logger.error?.('AI koç isteği başarısız:', error?.message || 'bilinmeyen hata')
+  const status = Number(error?.status)
+  return response.status(status === 429 ? 429 : 502).json({
+    error: error?.message || 'AI koç isteği tamamlanamadı. Yeniden deneyin.',
+  })
+}
+
 export function createDashboardApp({
   credentialStore,
   authToken = '',
@@ -180,6 +275,8 @@ export function createDashboardApp({
   fetchNews = getRunningNews,
   fetchWeather = getWeatherForecast,
   fetchRunRepeat = getRunRepeatShoeInfo,
+  coachConfigStore = null,
+  coachLlm = createCoachLlmService(),
   logger = console,
 } = {}) {
   if (!credentialStore || typeof credentialStore.get !== 'function') {
@@ -351,6 +448,83 @@ export function createDashboardApp({
       response.status(502).json({
         error: 'RunRepeat incelemesi alınamadı. Yeniden deneyin.',
       })
+    }
+  })
+
+  const coachUnavailable = response => response.status(503).json({
+    error: 'AI koç yapılandırması bu sunucuda kullanılamıyor.',
+  })
+
+  app.get('/api/coach/config', async (_request, response) => {
+    if (!coachConfigStore) return coachUnavailable(response)
+    response.json(await coachConfigStore.info())
+  })
+
+  app.put('/api/coach/config', async (request, response) => {
+    if (!coachConfigStore) return coachUnavailable(response)
+
+    try {
+      const body = request.body && typeof request.body === 'object' ? request.body : {}
+      const patch = buildCoachConfigPatch(body)
+      if (patch.endpoint !== undefined && patch.apiKey === undefined) {
+        const stored = await coachConfigStore.get()
+        // Endpoint değiştiyse eski sağlayıcı anahtarını yeni adrese taşıma.
+        if (patch.endpoint !== (stored?.endpoint || '')) patch.apiKey = ''
+      }
+      response.json(await coachConfigStore.save(patch))
+    } catch (error) {
+      if (error instanceof TypeError) {
+        return response.status(400).json({ error: error.message })
+      }
+      logger.error?.('AI koç yapılandırması kaydedilemedi:', error.message)
+      response.status(500).json({ error: 'AI koç yapılandırması kaydedilemedi.' })
+    }
+  })
+
+  app.post('/api/coach/models', async (request, response) => {
+    if (!coachConfigStore) return coachUnavailable(response)
+
+    try {
+      const stored = await coachConfigStore.get()
+      const config = resolveCoachRequestConfig(request.body, stored)
+      const models = await coachLlm.listModels(config)
+      response.json({ models })
+    } catch (error) {
+      sendCoachFailure(response, error, logger)
+    }
+  })
+
+  app.post('/api/coach/test', async (request, response) => {
+    if (!coachConfigStore) return coachUnavailable(response)
+
+    try {
+      const stored = await coachConfigStore.get()
+      const config = resolveCoachRequestConfig(request.body, stored)
+      response.json(await coachLlm.testConnection(config))
+    } catch (error) {
+      sendCoachFailure(response, error, logger)
+    }
+  })
+
+  app.post('/api/coach/complete', async (request, response) => {
+    if (!coachConfigStore) return coachUnavailable(response)
+
+    try {
+      const body = request.body && typeof request.body === 'object' ? request.body : {}
+      const stored = await coachConfigStore.get()
+      const config = resolveCoachRequestConfig(body, stored)
+      if (!config.model) throw new TypeError('Model adı gerekli.')
+      const messages = parseCoachMessages(body.messages)
+
+      const result = await coachLlm.complete(config, {
+        model: config.model,
+        messages,
+        temperature: body.temperature,
+        maxTokens: body.maxTokens,
+      })
+      response.json(result)
+    } catch (error) {
+      sendCoachFailure(response, error, logger)
     }
   })
 
