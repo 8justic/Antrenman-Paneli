@@ -8,7 +8,9 @@ import {
   saveCoachConfig,
   testLLMConnection,
 } from '../utils/coachNotes';
+import CoachChat from './CoachChat';
 import './CoachNotes.css';
+import './CoachChat.css';
 
 const PROVIDER_PRESETS = [
   { id: 'custom', name: 'Özel / Manuel Giriş', endpoint: '', model: '' },
@@ -31,6 +33,7 @@ export default function CoachNotes({
   running,
   cycling,
   trainingDistribution,
+  activities,
   className = '',
   onNotesGenerated,
 }) {
@@ -57,6 +60,19 @@ export default function CoachNotes({
   const [modelFilter, setModelFilter] = useState('');
   const [configMessage, setConfigMessage] = useState('');
   const [configError, setConfigError] = useState('');
+
+  const [activeTab, setActiveTab] = useState('chat');
+
+  const contextData = {
+    weeklySummary,
+    loadModel,
+    wellness,
+    raceCalendar,
+    activities,
+    running,
+    cycling,
+    trainingDistribution,
+  };
 
   function applyConfig(config) {
     const nextEndpoint = config?.endpoint || '';
@@ -220,22 +236,17 @@ export default function CoachNotes({
       // Kullanıcı ayarları kaydetmeden "Oluştur"a bastıysa önce kaydet.
       await persistConfig({ silent: true });
 
-      const result = await generateCoachNotes({
-        weeklySummary,
-        loadModel,
-        wellness,
-        raceCalendar,
-        running,
-        cycling,
-        trainingDistribution,
-      }, {
-        endpoint: endpoint || undefined,
-        apiKey: apiKey || undefined,
-        model: model || undefined,
-        onProgress: (progress) => {
-          if (progress?.message) setStatusText(progress.message);
-        },
-      });
+      const result = await generateCoachNotes(
+        contextData,
+        {
+          endpoint: endpoint || undefined,
+          apiKey: apiKey || undefined,
+          model: model || undefined,
+          onProgress: (progress) => {
+            if (progress?.message) setStatusText(progress.message);
+          },
+        }
+      );
 
       setNotes(result);
       setLlmConfigured(true);
@@ -249,10 +260,37 @@ export default function CoachNotes({
     }
   };
 
+  const handleBeforeSend = async () => {
+    if (!endpoint.trim() || !model.trim()) {
+      throw new Error('Önce endpoint ve model bilgilerini kaydedin.');
+    }
+    await persistConfig({ silent: true });
+  };
+
   return (
     <div className={`coach-notes-panel ${className}`}>
       <div className="coach-header">
-        <h2 className="coach-title">🤖 AI Koç Notları</h2>
+        <div className="coach-title-row">
+          <h2 className="coach-title">🤖 AI Koç</h2>
+          <div className="coach-tabs" role="tablist">
+            <button
+              role="tab"
+              aria-selected={activeTab === 'chat'}
+              onClick={() => setActiveTab('chat')}
+              className={`coach-tab ${activeTab === 'chat' ? 'coach-tab-active' : ''}`}
+            >
+              💬 Sohbet
+            </button>
+            <button
+              role="tab"
+              aria-selected={activeTab === 'notes'}
+              onClick={() => setActiveTab('notes')}
+              className={`coach-tab ${activeTab === 'notes' ? 'coach-tab-active' : ''}`}
+            >
+              📝 Notlar
+            </button>
+          </div>
+        </div>
         <div className="coach-actions">
           <button
             className="coach-btn"
@@ -261,13 +299,15 @@ export default function CoachNotes({
           >
             ⚙️ {showConfig ? 'Ayarları Gizle' : 'Ayarlar'}
           </button>
-          <button
-            className={`coach-btn primary ${loading ? 'loading' : ''}`}
-            onClick={handleGenerate}
-            disabled={loading || configLoading}
-          >
-            {loading ? '⏳ Oluşturuluyor…' : 'Notları Oluştur'}
-          </button>
+          {activeTab === 'notes' && (
+            <button
+              className={`coach-btn primary ${loading ? 'loading' : ''}`}
+              onClick={handleGenerate}
+              disabled={loading || configLoading}
+            >
+              {loading ? '⏳ Oluşturuluyor…' : 'Notları Oluştur'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -305,7 +345,7 @@ export default function CoachNotes({
             />
             <input
               type="text"
-              placeholder="Model (örn: meta/llama-3.1-70b-instruct)"
+              placeholder="Model (örn: nvidia/nemotron-3.5-lightning-30b-a3b)"
               value={model}
               onChange={e => setModel(e.target.value)}
               aria-label="LLM model adı"
@@ -371,7 +411,7 @@ export default function CoachNotes({
                 )}
                 {model && !isLikelyChatModel(model) && (
                   <p className="coach-hint coach-model-warning">
-                    ⚠️ Seçilen model embedding/guard türünde görünüyor. Koç notları için bir sohbet modeli seçin
+                    ⚠️ Seçilen model embedding/guard türünde görünüyor. Koç notları ve sohbet için bir sohbet modeli seçin
                     (örn. nvidia/nemotron-3.5-lightning-30b-a3b veya qwen/qwen4-35b-a3b).
                   </p>
                 )}
@@ -401,18 +441,30 @@ export default function CoachNotes({
         </div>
       )}
 
-      {statusText && <div className="coach-status" role="status">{statusText}</div>}
-      {error && !loading && <div className="coach-error" role="alert">{error}</div>}
+      {activeTab === 'notes' && statusText && <div className="coach-status" role="status">{statusText}</div>}
+      {activeTab === 'notes' && error && !loading && <div className="coach-error" role="alert">{error}</div>}
 
-      {notes ? (
-        <div className="coach-content">{notes}</div>
+      {activeTab === 'chat' ? (
+        <CoachChat
+          contextData={contextData}
+          configured={llmConfigured}
+          model={model}
+          onBeforeSend={handleBeforeSend}
+          onOpenSettings={() => setShowConfig(true)}
+        />
       ) : (
-        <div className="coach-empty">
-          {configLoading
-            ? 'AI koç yapılandırması yükleniyor…'
-            : llmConfigured && !loading
-              ? 'Notları oluşturmak için "Notları Oluştur" butonuna basın.'
-              : 'Endpoint ve model kaydedildikten sonra notlar burada görünecek.'}
+        <div role="tabpanel">
+          {notes ? (
+            <div className="coach-content">{notes}</div>
+          ) : (
+            <div className="coach-empty">
+              {configLoading
+                ? 'AI koç yapılandırması yükleniyor…'
+                : llmConfigured && !loading
+                  ? 'Notları oluşturmak için "Notları Oluştur" butonuna basın.'
+                  : 'Endpoint ve model kaydedildikten sonra notlar burada görünecek.'}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -427,6 +479,7 @@ CoachNotes.propTypes = {
   running: PropTypes.object,
   cycling: PropTypes.object,
   trainingDistribution: PropTypes.object,
+  activities: PropTypes.array,
   className: PropTypes.string,
   onNotesGenerated: PropTypes.func,
 };

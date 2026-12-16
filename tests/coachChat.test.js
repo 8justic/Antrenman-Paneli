@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import fs from 'node:fs/promises'
 import { buildDataSummary } from '../src/utils/coachNotes.js'
 import { buildCoachChatContext } from '../src/utils/coachChat.js'
 
@@ -51,4 +52,17 @@ test('buildCoachChatContext caps the result at 6000 characters', () => {
   }, { now: new Date('2026-12-16T12:00:00.000Z') })
 
   assert.ok(context.length <= 6000)
+})
+
+test('AI Koç paneli sohbet ve notlar sekmelerini sunar', async () => {
+  const notes = await fs.readFile('src/components/CoachNotes.jsx', 'utf8')
+  assert.ok(notes.includes('CoachChat'))
+  assert.ok(notes.includes('Sohbet'))
+  assert.ok(notes.includes('Notlar'))
+  assert.ok(notes.includes('role="tablist"'))
+
+  const chat = await fs.readFile('src/components/CoachChat.jsx', 'utf8')
+  assert.ok(chat.includes('Sohbeti Temizle'))
+  assert.ok(chat.includes('Koç yazıyor'))
+  assert.ok(chat.includes('aria-label="Sohbet mesajı"'))
 })

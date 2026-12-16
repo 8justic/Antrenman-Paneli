@@ -19,6 +19,48 @@
   border-bottom: 1px solid var(--color-border-subtle, #e2e8f0);
 }
 
+.coach-title-row {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.coach-tabs {
+  display: flex;
+  gap: 8px;
+  border-bottom: 2px solid var(--color-border-subtle);
+  padding-bottom: 2px;
+}
+
+.coach-tab {
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-text-secondary);
+  cursor: pointer;
+  margin-bottom: -2px;
+}
+
+.coach-tab:hover:not([aria-selected="true"]) {
+  color: var(--color-text-primary);
+  background: var(--color-neutral-50);
+  border-radius: 6px 6px 0 0;
+}
+
+.coach-tab[aria-selected="true"] {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
+
+.coach-tab-active {
+  color: var(--color-primary);
+  border-bottom-color: var(--color-primary);
+}
+
 .coach-title {
   margin: 0;
   font-size: 1.15rem;
