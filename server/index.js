@@ -5,6 +5,7 @@ import { getCredentialPaths } from './appPaths.js'
 import { createCredentialEncryption } from './credentialEncryption.js'
 import { createCredentialStore, migrateLegacyCredentials } from './credentialStore.js'
 import { createCoachConfigStore } from './coachConfigStore.js'
+import { createCoachChatStore } from './coachChatStore.js'
 import { createDashboardApp } from './app.js'
 import { startDashboardServer } from './start.js'
 
