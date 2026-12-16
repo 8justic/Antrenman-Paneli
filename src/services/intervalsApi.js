@@ -194,7 +194,7 @@ async function request(path, options = {}) {
   const response = await fetchWithTimeout(
     `${dashboardUrl}${path}`,
     { ...options, headers },
-    DASHBOARD_REQUEST_TIMEOUT_MS,
+    options.timeoutMs ?? DASHBOARD_REQUEST_TIMEOUT_MS,
   )
   const payload = await response.json().catch(() => ({}))
 

@@ -405,7 +405,7 @@ export function buildCoachPrompt(data = {}, promptTemplate = DEFAULT_PROMPT_TEMP
 /**
  * Build structured data summary for prompt
  */
-function buildDataSummary(data) {
+export function buildDataSummary(data) {
   const sections = [];
 
   // Weekly Summary
