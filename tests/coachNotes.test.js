@@ -1,6 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildCoachPrompt, clearCoachNotesCache } from '../src/utils/coachNotes.js'
+import {
+  buildCoachPrompt,
+  clearCoachNotesCache,
+  isLikelyChatModel,
+  sortCoachModels,
+} from '../src/utils/coachNotes.js'
 
 test('clearCoachNotesCache is callable', () => {
   clearCoachNotesCache()
@@ -51,6 +56,25 @@ test('buildCoachPrompt fills the template with training data', () => {
   assert.match(prompt, /VDOT: 52/)
   assert.match(prompt, /Düşük yoğunluk: %70/)
   assert.ok(!prompt.includes('{{DATA_SUMMARY}}'))
+})
+
+test('sortCoachModels puts chat models before embedding and guard models', () => {
+  const models = [
+    'nvidia/nv-embedqa-e5-v5',
+    'nvidia/llama-3.1-nemoguard-8b-topic-control',
+    'nvidia/nemotron-3.5-lightning-30b-a3b',
+    'qwen/qwen4-35b-a3b',
+  ]
+
+  assert.equal(isLikelyChatModel('nvidia/nemotron-3.5-lightning-30b-a3b'), true)
+  assert.equal(isLikelyChatModel('nvidia/nv-embedqa-e5-v5'), false)
+  assert.equal(isLikelyChatModel('nvidia/llama-3.1-nemoguard-8b-topic-control'), false)
+  assert.deepEqual(sortCoachModels(models), [
+    'nvidia/nemotron-3.5-lightning-30b-a3b',
+    'qwen/qwen4-35b-a3b',
+    'nvidia/llama-3.1-nemoguard-8b-topic-control',
+    'nvidia/nv-embedqa-e5-v5',
+  ])
 })
 
 test('buildCoachPrompt tolerates empty data', () => {

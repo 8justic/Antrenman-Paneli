@@ -3,6 +3,7 @@ import PropTypes from 'prop-types';
 import {
   fetchCoachModels,
   generateCoachNotes,
+  isLikelyChatModel,
   loadCoachConfig,
   saveCoachConfig,
   testLLMConnection,
@@ -12,7 +13,7 @@ import './CoachNotes.css';
 const PROVIDER_PRESETS = [
   { id: 'custom', name: 'Özel / Manuel Giriş', endpoint: '', model: '' },
   { id: 'openrouter', name: 'OpenRouter (Llama 3.3 70B)', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct' },
-  { id: 'nvidia', name: 'NVIDIA NIM (Llama 3.1 70B)', endpoint: 'https://integrate.api.nvidia.com/v1/chat/completions', model: 'meta/llama-3.1-70b-instruct' },
+  { id: 'nvidia', name: 'NVIDIA NIM (Nemotron Lightning 30B)', endpoint: 'https://integrate.api.nvidia.com/v1/chat/completions', model: 'nvidia/nemotron-3.5-lightning-30b-a3b' },
   { id: 'kimi', name: 'Kimi / Moonshot AI (8k)', endpoint: 'https://api.moonshot.ai/v1/chat/completions', model: 'moonshot-v1-8k' },
   { id: 'omniroute', name: 'OmniRoute Yerel Gateway', endpoint: 'http://localhost:20128/v1/chat/completions', model: 'auto' },
   { id: 'ollama', name: 'Ollama Yerel (llama3.1:8b)', endpoint: 'http://localhost:11434/v1/chat/completions', model: 'llama3.1:8b' },
@@ -160,7 +161,10 @@ export default function CoachNotes({
         const modelNote = result.modelAvailable === false
           ? ' — seçilen model sağlayıcının listesinde görünmüyor.'
           : '';
-        setConfigMessage(`Bağlantı başarılı${latency}.${modelNote}`);
+        const chatNote = model && !isLikelyChatModel(model)
+          ? ' Seçilen model sohbet için uygun görünmüyor; bir sohbet modeli seçin.'
+          : '';
+        setConfigMessage(`Bağlantı başarılı${latency}.${modelNote}${chatNote}`);
       } else {
         setConfigError(result.error || `Bağlantı kurulamadı (${result.status || 'bilinmeyen hata'}).`);
       }
@@ -352,11 +356,24 @@ export default function CoachNotes({
                 >
                   <option value="">Model seçin…</option>
                   {filteredModels.map(id => (
-                    <option key={id} value={id}>{id}</option>
+                    <option key={id} value={id}>
+                      {id}{isLikelyChatModel(id) ? '' : ' — sohbet dışı'}
+                    </option>
                   ))}
                 </select>
                 {filteredModels.length === 0 && (
                   <p className="coach-hint">Eşleşen model yok.</p>
+                )}
+                {models.length > 0 && model && !models.includes(model) && (
+                  <p className="coach-hint coach-model-warning">
+                    Seçilen model sağlayıcının güncel listesinde görünmüyor; listeden bir model seçin.
+                  </p>
+                )}
+                {model && !isLikelyChatModel(model) && (
+                  <p className="coach-hint coach-model-warning">
+                    ⚠️ Seçilen model embedding/guard türünde görünüyor. Koç notları için bir sohbet modeli seçin
+                    (örn. nvidia/nemotron-3.5-lightning-30b-a3b veya qwen/qwen4-35b-a3b).
+                  </p>
                 )}
               </>
             )}

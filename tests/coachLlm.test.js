@@ -137,6 +137,24 @@ test('complete rejects an empty model answer', async () => {
   )
 })
 
+test('complete explains a 404 as an unsupported chat model', async () => {
+  const service = createCoachLlmService({
+    fetchImpl: async () => jsonResponse({ error: { message: 'not found' } }, { status: 404 }),
+  })
+
+  await assert.rejects(
+    () => service.complete(
+      { endpoint: CHAT_ENDPOINT, apiKey: 'k' },
+      { model: 'guard-model', messages: [{ role: 'user', content: 'Merhaba' }] },
+    ),
+    error => {
+      assert.equal(error.status, 404)
+      assert.match(error.message, /sohbet/i)
+      return true
+    },
+  )
+})
+
 test('complete turns network failures into a generic connection error', async () => {
   const service = createCoachLlmService({
     fetchImpl: async () => {

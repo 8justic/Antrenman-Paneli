@@ -61,6 +61,7 @@ function describeStatus(status) {
   if (status === 402) return 'Sağlayıcı kotası dolmuş görünüyor (402).'
   if (status === 404) return 'Endpoint veya model bulunamadı (404).'
   if (status === 405) return 'Bu sağlayıcı model listesi endpointini desteklemiyor (405).'
+  if (status === 410) return 'Seçilen model artık kullanılmıyor (410). Model listesinden güncel bir model seçin.'
   if (status === 429) return 'Sağlayıcı istek sınırı aşıldı (429). Biraz sonra tekrar deneyin.'
   if (status === 400 || status === 422) {
     return `Sağlayıcı isteği reddetti (${status}). Endpoint ve model adını kontrol edin.`
@@ -183,17 +184,28 @@ export function createCoachLlmService({
     }
     if (apiKey) headers.Authorization = `Bearer ${apiKey}`
 
-    const data = await requestJson(chatEndpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature,
-        max_tokens: maxTokens,
-        stream: false,
-      }),
-    }, chatTimeoutMs)
+    let data
+    try {
+      data = await requestJson(chatEndpoint, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature,
+          max_tokens: maxTokens,
+          stream: false,
+        }),
+      }, chatTimeoutMs)
+    } catch (error) {
+      if (error?.status === 404) {
+        throw createServiceError(
+          'Seçilen model sohbeti desteklemiyor olabilir (404). Model listesinden bir sohbet modeli seçin.',
+          { status: 404, code: 'MODEL_NOT_FOUND' },
+        )
+      }
+      throw error
+    }
 
     let content = data?.choices?.[0]?.message?.content
     if (Array.isArray(content)) {

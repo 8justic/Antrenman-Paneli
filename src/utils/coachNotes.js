@@ -49,6 +49,29 @@ const COACH_MODELS_PATH = '/api/coach/models'
 const COACH_TEST_PATH = '/api/coach/test'
 const COACH_COMPLETE_PATH = '/api/coach/complete'
 
+const NON_CHAT_MODEL_PATTERN = /(embed|embedding|rerank|clip|guard|safety|topic-control|detector|pii|calibration|nemoretriever|riva-translate|starcoder|decider)/i
+
+/**
+ * Model kimliğine bakarak sohbet tamamlamaya uygun olup olmadığını tahmin eder.
+ * Sağlayıcılar yetenek bilgisi vermediği için bilinen embedding/guard modelleri
+ * listede sona alınır ve arayüzde "sohbet dışı" olarak işaretlenir.
+ */
+export function isLikelyChatModel(modelId) {
+  const id = String(modelId || '').trim()
+  if (!id) return false
+  return !NON_CHAT_MODEL_PATTERN.test(id)
+}
+
+export function sortCoachModels(models) {
+  if (!Array.isArray(models)) return []
+  return [...models].sort((a, b) => {
+    const aChat = isLikelyChatModel(a)
+    const bChat = isLikelyChatModel(b)
+    if (aChat !== bChat) return aChat ? -1 : 1
+    return String(a).localeCompare(String(b))
+  })
+}
+
 const LOCAL_STORAGE_KEYS = {
   endpoint: 'coach_llm_endpoint',
   apiKey: 'coach_llm_api_key',
@@ -213,7 +236,7 @@ export async function fetchCoachModels({ endpoint, apiKey } = {}) {
       method: 'POST',
       body: JSON.stringify(payload),
     })
-    return Array.isArray(result?.models) ? result.models : []
+    return sortCoachModels(Array.isArray(result?.models) ? result.models : [])
   } catch (error) {
     if (!error?.serverUnavailable) throw error
 
@@ -240,7 +263,7 @@ export async function fetchCoachModels({ endpoint, apiKey } = {}) {
       .filter(value => typeof value === 'string')
       .map(value => value.trim())
       .filter(Boolean)
-    return [...new Set(models)].sort((a, b) => a.localeCompare(b))
+    return sortCoachModels([...new Set(models)])
   }
 }
 
@@ -339,7 +362,7 @@ export async function generateCoachNotes(data = {}, options = {}) {
   try {
     const result = await requestServer(COACH_COMPLETE_PATH, {
       method: 'POST',
-      body: JSON.stringify({ model, messages, temperature, maxTokens: 800 }),
+      body: JSON.stringify({ model, messages, temperature, maxTokens: 1600 }),
     })
     const content = String(result?.content || '').trim()
     if (!content) throw new Error('LLM boş yanıt döndürdü')
@@ -352,7 +375,7 @@ export async function generateCoachNotes(data = {}, options = {}) {
       model,
       messages,
       temperature,
-      maxTokens: 800,
+      maxTokens: 1600,
       onProgress,
     })
   }
@@ -516,6 +539,12 @@ async function callLLM({ endpoint, apiKey, model, messages, temperature, maxToke
 
     if (!response.ok) {
       const errorText = await response.text().catch(() => '');
+      if (response.status === 404) {
+        throw new Error('Seçilen model sohbeti desteklemiyor olabilir (404). Model listesinden bir sohbet modeli seçin.');
+      }
+      if (response.status === 410) {
+        throw new Error('Seçilen model artık kullanılmıyor (410). Model listesinden güncel bir model seçin.');
+      }
       throw new Error(`LLM API hatası (${response.status}): ${errorText}`);
     }
 
