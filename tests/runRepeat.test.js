@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createDashboardApp } from '../server/app.js'
-import { createRunRepeatService, parseRunRepeatShoePage, slugifyShoeName } from '../server/runRepeat.js'
+import { createRunRepeatService, isRunRepeatNameMatch, parseRunRepeatShoePage, slugifyShoeName } from '../server/runRepeat.js'
 
 const SHOE_PAGE_HTML = `<!doctype html>
 <html><head>
@@ -29,6 +29,39 @@ const SEARCH_HTML = `<html><body>
 <a href="/footwear-testing-services">Servis</a>
 </body></html>`
 
+const BOSTON_SEARCH_HTML = `<html><body>
+<a href="/adidas-adizero-boston-12">adidas Adizero Boston 12</a>
+<a href="/adidas-adizero-boston-11">adidas Adizero Boston 11</a>
+<a href="/adidas-adizero-boston-12-gtx">adidas Adizero Boston 12 GTX</a>
+<a href="/guides">Rehberler</a>
+</body></html>`
+
+const TERREX_SEARCH_HTML = `<html><body>
+<a href="/adidas-terrex-speed-ultra">adidas Terrex Speed Ultra</a>
+<a href="/adidas-terrex-agravic-speed">adidas Terrex Agravic Speed</a>
+<a href="/adidas-terrex-agravic-speed-ultra-2">adidas Terrex Agravic Speed Ultra 2</a>
+</body></html>`
+
+function shoePageHtml(name, imagePath, score) {
+  return `<!doctype html>
+<html><head>
+<title>Cut in half: ${name} Review | RunRepeat</title>
+<meta property="og:title" content="Cut in half: ${name} Review">
+<meta property="og:image" content="https://cdn.runrepeat.com/storage/gallery/${imagePath}">
+<meta property="og:url" content="https://runrepeat.com/${slugifyShoeName(name)}">
+<meta property="og:description" content="${name} review: test sonucu.">
+<script type="application/ld+json">
+{"@context":"http://schema.org","@type":"Product","name":"${name}","image":["https://cdn.runrepeat.com/storage/gallery/${imagePath}"],"description":"${name} review: test sonucu."}
+</script>
+</head><body>
+<div class="score__value">${score}</div>
+<div class="score__label">Great</div>
+</body></html>`
+}
+
+const BOSTON_PAGE_HTML = shoePageHtml('adidas Adizero Boston 12', 'adidas-adizero-boston-12-main.jpg', 86)
+const TERREX_ULTRA_PAGE_HTML = shoePageHtml('adidas Terrex Speed Ultra', 'adidas-terrex-speed-ultra-main.jpg', 81)
+
 function htmlResponse(body, { status = 200, url = '' } = {}) {
   return new Response(body, { status, headers: { 'content-type': 'text/html' } })
 }
@@ -53,6 +86,122 @@ test('parseRunRepeatShoePage extracts photo, summary and expert score', () => {
 
 test('parseRunRepeatShoePage returns null when photo or name is missing', () => {
   assert.equal(parseRunRepeatShoePage('<html><head><title>x</title></head></html>', 'https://runrepeat.com/x'), null)
+})
+
+test('RunRepeat name matching tolerates personal gear labels and tech-name prefixes', () => {
+  assert.equal(
+    isRunRepeatNameMatch('adidas Adizero Boston 12', 'Adidas Boston 12 Gray My Super Hero'),
+    true,
+    'personal labels after the model must not block the match',
+  )
+  assert.equal(
+    isRunRepeatNameMatch('New Balance FuelCell Rebel v5', 'New Balance rebel v5 Pamuk tabanlım'),
+    true,
+    'tech-name words before the model and "v5" tokenization must not block the match',
+  )
+  assert.equal(
+    isRunRepeatNameMatch('adidas Terrex Speed Ultra', 'Adidas Terrex Speed Ultra Prenses Mononoke'),
+    true,
+    'trailing personal labels must not block an exact variant match',
+  )
+  assert.equal(
+    isRunRepeatNameMatch('Nike Pegasus 41', 'Pegasus 41'),
+    true,
+    'a gear name without the brand must still match',
+  )
+})
+
+test('RunRepeat name matching rejects a different model or variant', () => {
+  assert.equal(
+    isRunRepeatNameMatch('adidas Terrex Speed Ultra', 'Adidas Terrex Speed'),
+    false,
+    'the shorter gear name must not inherit the Ultra review',
+  )
+  assert.equal(
+    isRunRepeatNameMatch('adidas Adizero Boston 11', 'Adidas Boston 12 Gray My Super Hero'),
+    false,
+    'a different model number is a different shoe',
+  )
+  assert.equal(
+    isRunRepeatNameMatch('Nike Pegasus 41 GTX', 'Nike Pegasus 41'),
+    false,
+    'a variant suffix missing from the gear name must not match',
+  )
+  assert.equal(
+    isRunRepeatNameMatch('adidas Terrex Agravic Speed', 'Adidas Terrex Speed'),
+    false,
+    'a different model line must not match',
+  )
+})
+
+test('service trims personal gear labels before searching RunRepeat', async () => {
+  const requested = []
+  const fetchImpl = async url => {
+    requested.push(url)
+    if (url === 'https://runrepeat.com/adidas-boston-12-gray-my-super-hero') {
+      return htmlResponse('not found', { status: 404, url })
+    }
+    if (url.startsWith('https://runrepeat.com/search?q=')) {
+      const query = decodeURIComponent(url.split('q=')[1]).replaceAll('+', ' ')
+      return htmlResponse(query === 'adidas boston 12' ? BOSTON_SEARCH_HTML : '<html></html>', { url })
+    }
+    if (url === 'https://runrepeat.com/adidas-adizero-boston-12') {
+      return htmlResponse(BOSTON_PAGE_HTML, { url })
+    }
+    return htmlResponse('not found', { status: 404, url })
+  }
+
+  const info = await createRunRepeatService({ fetchImpl })('Adidas Boston 12 Gray My  Super Hero')
+  assert.equal(info.name, 'adidas Adizero Boston 12')
+  assert.equal(info.url, 'https://runrepeat.com/adidas-adizero-boston-12')
+  assert.equal(info.imageUrl, 'https://cdn.runrepeat.com/storage/gallery/adidas-adizero-boston-12-main.jpg')
+  assert.equal(info.score, 86)
+  assert.ok(
+    requested.some(url => url === 'https://runrepeat.com/adidas-adizero-boston-12'),
+    'the matched product page must be fetched',
+  )
+})
+
+test('service does not attach a variant review when the gear model is shorter', async () => {
+  const requested = []
+  const fetchImpl = async url => {
+    requested.push(url)
+    if (url === 'https://runrepeat.com/adidas-terrex-speed') {
+      // RunRepeat redirects this non-product slug to a catalog page.
+      return htmlResponse('<html><head><title>adidas running shoes</title></head></html>', { url })
+    }
+    if (url.startsWith('https://runrepeat.com/search?q=')) {
+      return htmlResponse(TERREX_SEARCH_HTML, { url })
+    }
+    return htmlResponse(TERREX_ULTRA_PAGE_HTML, { url })
+  }
+
+  const info = await createRunRepeatService({ fetchImpl })('Adidas Terrex Speed')
+  assert.equal(info, null)
+  assert.equal(
+    requested.some(url => url === 'https://runrepeat.com/adidas-terrex-speed-ultra'),
+    false,
+    'the Ultra page must not be used for the shorter model',
+  )
+})
+
+test('service picks the exact variant when several RunRepeat models overlap', async () => {
+  const fetchImpl = async url => {
+    if (url === 'https://runrepeat.com/adidas-terrex-speed-ultra-prenses-mononoke') {
+      return htmlResponse('not found', { status: 404, url })
+    }
+    if (url.startsWith('https://runrepeat.com/search?q=')) {
+      return htmlResponse(TERREX_SEARCH_HTML, { url })
+    }
+    if (url === 'https://runrepeat.com/adidas-terrex-speed-ultra') {
+      return htmlResponse(TERREX_ULTRA_PAGE_HTML, { url })
+    }
+    return htmlResponse('not found', { status: 404, url })
+  }
+
+  const info = await createRunRepeatService({ fetchImpl })('Adidas Terrex Speed Ultra Prenses Mononoke')
+  assert.equal(info.name, 'adidas Terrex Speed Ultra')
+  assert.equal(info.url, 'https://runrepeat.com/adidas-terrex-speed-ultra')
 })
 
 test('service finds the shoe by direct slug and caches the result', async () => {

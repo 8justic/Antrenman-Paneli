@@ -23,6 +23,12 @@ const NON_SHOE_PATHS = new Set([
   'terms',
   'labs',
   'methodology',
+  'shoe-pipeline',
+  'size-charts',
+  'testing-methodology',
+  'legal-disclaimer',
+  'privacy-policy',
+  'sitemap',
 ])
 
 const TURKISH_CHARACTERS = {
@@ -147,38 +153,134 @@ export function parseRunRepeatShoePage(html, pageUrl) {
 }
 
 function slugTokens(slug) {
-  return slug.split('-').filter(Boolean)
+  return String(slug || '')
+    .split('-')
+    .filter(Boolean)
+    .flatMap(token => token.split(/(?<=[a-z])(?=[0-9])|(?<=[0-9])(?=[a-z])/i))
+    .filter(Boolean)
 }
 
-function tokenOverlap(a, b) {
-  const setA = new Set(slugTokens(a))
-  return slugTokens(b).filter(token => setA.has(token)).length
+function isOrderedSubset(subset, superset) {
+  let index = 0
+  for (const token of superset) {
+    if (index < subset.length && token === subset[index]) index += 1
+  }
+  return index === subset.length
 }
 
-function findSearchShoeSlug(html, querySlug) {
-  const queryTokens = slugTokens(querySlug)
-  const numericToken = queryTokens.find(token => /^\d+$/.test(token))
-  const candidates = []
+function longestCommonSubsequenceLength(a, b) {
+  const previous = new Array(b.length + 1).fill(0)
+  for (let i = 1; i <= a.length; i += 1) {
+    let diagonal = 0
+    for (let j = 1; j <= b.length; j += 1) {
+      const saved = previous[j]
+      previous[j] = a[i - 1] === b[j - 1]
+        ? diagonal + 1
+        : Math.max(previous[j], previous[j - 1])
+      diagonal = saved
+    }
+  }
+  return previous[b.length]
+}
+
+/**
+ * RunRepeat ürün adı ile Strava ekipman adını karşılaştırır.
+ *
+ * Strava ekipman adları serbest metindir; kullanıcılar modele kişisel etiket
+ * ekleyebiliyor ("Adidas Boston 12 Gray My Super Hero"). RunRepeat ürün adı ise
+ * markanın teknoloji adını da içerebiliyor ("adidas Adizero Boston 12").
+ * Bu yüzden tam eşitlik yerine model belirteçleri karşılaştırılır:
+ * - son sayısal belirteç (model numarası/sürümü) mutlaka eşleşmeli,
+ * - ondan sonra gelen varyant belirteçleri (GTX gibi) ekipman adında olmalı,
+ * - modelden önceki teknoloji belirteçleri (Adizero, FuelCell) atlanabilir,
+ * - sayısal model yoksa ürün belirteçleri ekipman adının sıralı alt kümesi olmalı.
+ */
+export function isRunRepeatNameMatch(productName, gearName) {
+  const product = slugTokens(slugifyShoeName(productName))
+  const gear = slugTokens(slugifyShoeName(gearName))
+  if (product.length === 0 || gear.length === 0) return false
+  if (product.join('-') === gear.join('-')) return true
+
+  let anchorIndex = -1
+  for (let index = 0; index < product.length; index += 1) {
+    if (/^[0-9]+$/.test(product[index])) anchorIndex = index
+  }
+
+  if (anchorIndex >= 0) {
+    const anchor = product[anchorIndex]
+    const anchorGearIndex = gear.indexOf(anchor)
+    if (anchorGearIndex === -1) return false
+
+    // Model numarasından SONRA gelen belirteçler varyanttır (GTX, 2, ...);
+    // ekipman adında da bulunmalılar. Modelden ÖNCEKİ teknoloji belirteçleri
+    // (Adizero, FuelCell) atlanabilir.
+    let gearCursor = anchorGearIndex
+    for (const token of product.slice(anchorIndex + 1)) {
+      const found = gear.indexOf(token, gearCursor + 1)
+      if (found === -1) return false
+      gearCursor = found
+    }
+
+    const beforeAnchor = product.slice(0, anchorIndex)
+    if (beforeAnchor.length === 0) return true
+    if (!gear.includes(beforeAnchor[beforeAnchor.length - 1])) return false
+    return longestCommonSubsequenceLength(beforeAnchor, gear) + 1 >= 2
+  }
+
+  if (isOrderedSubset(product, gear)) return true
+  // Ekipman adı markayı atlamış olabilir: "Pegasus 41" ~ "Nike Pegasus 41".
+  if (
+    product.length > 2
+    && !gear.includes(product[0])
+    && isOrderedSubset(product.slice(1), gear)
+  ) {
+    return true
+  }
+  return false
+}
+
+function collectSearchShoeSlugs(html) {
+  const candidates = new Set()
   const pattern = /href=["'](\/[a-z0-9][a-z0-9\-]*)["']/gi
   for (const match of String(html || '').matchAll(pattern)) {
     const slug = match[1].slice(1)
     const firstSegment = slug.split('/')[0]
     if (['catalog', 'guides', 'news', 'search'].includes(firstSegment)) continue
-    if (NON_SHOE_PATHS.has(slug) || candidates.includes(slug)) continue
-    candidates.push(slug)
+    if (NON_SHOE_PATHS.has(slug)) continue
+    candidates.add(slug)
   }
-  // En iyi aday: sorguyla en çok ortak belirteç içeren (tercihen sayı içeren) bağlantı.
-  let best = null
-  let bestScore = 0
-  for (const slug of candidates) {
-    const overlap = tokenOverlap(slug, querySlug)
-    const score = overlap * 2 + (numericToken && slugTokens(slug).includes(numericToken) ? 1 : 0)
-    if (score > bestScore) {
-      best = slug
-      bestScore = score
-    }
+  return [...candidates]
+}
+
+function rankSearchShoeSlugs(candidates, gearSlug) {
+  const gear = slugTokens(gearSlug)
+  return candidates
+    .filter(candidate => isRunRepeatNameMatch(candidate, gearSlug))
+    .map(candidate => {
+      const product = slugTokens(candidate)
+      const overlap = longestCommonSubsequenceLength(product, gear)
+      return { candidate, score: overlap * 10 - (product.length - overlap) }
+    })
+    .sort((a, b) => b.score - a.score || a.candidate.length - b.candidate.length)
+    .map(entry => entry.candidate)
+}
+
+function buildSearchQueries(slug) {
+  const tokens = String(slug || '').split('-').filter(Boolean)
+  if (tokens.length === 0) return []
+
+  let lastModelIndex = -1
+  const limit = Math.min(tokens.length, 6)
+  for (let index = 0; index < limit; index += 1) {
+    if (/[0-9]/.test(tokens[index])) lastModelIndex = index
   }
-  return bestScore >= 3 ? best : null
+
+  // Kişisel etiketler modelden sonra gelir; aramayı model numarasında kes.
+  const queries = []
+  if (lastModelIndex >= 1) queries.push(tokens.slice(0, lastModelIndex + 1).join(' '))
+  if (tokens.length >= 3) queries.push(tokens.slice(0, 3).join(' '))
+  queries.push(tokens.join(' '))
+  return [...new Set(queries)]
 }
 
 async function fetchText(fetchImpl, url) {
@@ -211,16 +313,15 @@ export function createRunRepeatService({
   const cache = new Map()
   const base = String(baseUrl).replace(/\/+$/, '')
 
-  async function fetchShoePage(slug, expectedSlug) {
+  async function fetchShoePage(slug, expectedName) {
     const { text, finalUrl } = await fetchText(fetchImpl, `${base}/${slug}`)
     const info = parseRunRepeatShoePage(text, finalUrl)
     if (!info) return null
-    // Yanlış eşleşmeyi engelle: sayfa başlığı istenen orijinal ayakkabıyla aynı olmalı.
-    // expectedSlug, arama sonucu gelen slug (matchSlug) yerine, Strava'dan gelen
-    // orijinal ayakkabı isminin slug'ıdır (ör: "adidas-terrex-speed").
-    // Bu sayede "terrex speed ultra" gibi farklı modeller engellenir.
-    const validateAgainst = expectedSlug || slug
-    return slugifyShoeName(info.name) === validateAgainst ? info : null
+    // Yanlış eşleşmeyi engelle: ürün adı, Strava'dan gelen ekipman adıyla
+    // model düzeyinde eşleşmeli. expectedName, arama sonucu gelen slug yerine
+    // orijinal ekipman adıdır; kişisel etiketler ve teknoloji önekleri göz ardı
+    // edilir (bkz. isRunRepeatNameMatch).
+    return isRunRepeatNameMatch(info.name, expectedName || slug) ? info : null
   }
 
   return async function getRunRepeatShoeInfo(name) {
@@ -241,12 +342,22 @@ export function createRunRepeatService({
     }
 
     if (!info) {
-      try {
-        const { text } = await fetchText(fetchImpl, `${base}/search?q=${encodeURIComponent(shoeName)}`)
-        const matchSlug = findSearchShoeSlug(text, slug)
-        if (matchSlug) info = await fetchShoePage(matchSlug, slug)
-      } catch {
-        info = null
+      const candidates = new Set()
+      for (const query of buildSearchQueries(slug)) {
+        try {
+          const { text } = await fetchText(fetchImpl, `${base}/search?q=${encodeURIComponent(query)}`)
+          for (const candidate of collectSearchShoeSlugs(text)) candidates.add(candidate)
+        } catch {
+          // Bir arama isteği başarısız olursa diğer sorguları denemeye devam et.
+        }
+      }
+      for (const candidate of rankSearchShoeSlugs([...candidates], slug).slice(0, 3)) {
+        try {
+          info = await fetchShoePage(candidate, slug)
+        } catch {
+          info = null
+        }
+        if (info) break
       }
     }
 
