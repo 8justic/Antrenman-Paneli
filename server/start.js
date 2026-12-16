@@ -13,6 +13,7 @@ export function startDashboardServer({
   verifyCredentials,
   onStravaCallback,
   coachConfigStore = null,
+  coachChatStore = null,
   coachLlm,
   logger = console,
   port = 0,
@@ -30,6 +31,7 @@ export function startDashboardServer({
     verifyCredentials,
     onStravaCallback,
     coachConfigStore,
+    coachChatStore,
     coachLlm,
     logger,
   })

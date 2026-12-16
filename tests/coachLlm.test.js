@@ -155,6 +155,42 @@ test('complete explains a 404 as an unsupported chat model', async () => {
   )
 })
 
+test('complete accepts a 22-message chat request and rejects more than 40', async () => {
+  const requests = []
+  const service = createCoachLlmService({
+    fetchImpl: async (_url, options) => {
+      requests.push(JSON.parse(options.body))
+      return jsonResponse({ choices: [{ message: { content: 'ok' } }] })
+    },
+  })
+  const messages = [
+    { role: 'system', content: 'sistem' },
+    ...Array.from({ length: 20 }, (_, index) => ({
+      role: index % 2 === 0 ? 'user' : 'assistant',
+      content: `m${index}`,
+    })),
+    { role: 'user', content: 'yeni' },
+  ]
+
+  const result = await service.complete(
+    { endpoint: CHAT_ENDPOINT, apiKey: 'k' },
+    { model: 'model-a', messages },
+  )
+  assert.equal(result.content, 'ok')
+  assert.equal(requests[0].messages.length, 22)
+
+  await assert.rejects(
+    () => service.complete(
+      { endpoint: CHAT_ENDPOINT, apiKey: 'k' },
+      {
+        model: 'model-a',
+        messages: Array.from({ length: 41 }, () => ({ role: 'user', content: 'x' })),
+      },
+    ),
+    /Çok fazla mesaj/,
+  )
+})
+
 test('complete turns network failures into a generic connection error', async () => {
   const service = createCoachLlmService({
     fetchImpl: async () => {

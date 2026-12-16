@@ -52,6 +52,11 @@ const coachConfigStore = createCoachConfigStore({
   encrypt: credentialEncryption.encrypt,
   decrypt: credentialEncryption.decrypt,
 })
+const coachChatStore = createCoachChatStore({
+  filePath: credentialPaths.chatPath,
+  encrypt: credentialEncryption.encrypt,
+  decrypt: credentialEncryption.decrypt,
+})
 
 const app = createDashboardApp({
   credentialStore,
@@ -76,6 +81,7 @@ async function start() {
   const started = await startDashboardServer({
     credentialStore,
     coachConfigStore,
+    coachChatStore,
     authToken: '',
     staticDir: '',
     allowedOrigins,

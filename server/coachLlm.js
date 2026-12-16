@@ -1,6 +1,6 @@
 const DEFAULT_CHAT_TIMEOUT_MS = 60000
 const DEFAULT_MODELS_TIMEOUT_MS = 15000
-const MAX_MESSAGES = 12
+const MAX_MESSAGES = 40
 const MAX_MESSAGE_LENGTH = 20000
 
 function createServiceError(message, { status = 0, code = '' } = {}) {

@@ -11,6 +11,7 @@ import { getRunningNews } from './newsFeed.js'
 import { getWeatherForecast } from './weatherService.js'
 import { getRunRepeatShoeInfo } from './runRepeat.js'
 import { createCoachLlmService, normalizeChatEndpoint } from './coachLlm.js'
+import { buildChatMessages } from './coachChatContext.js'
 
 const DEFAULT_ORIGINS = [
   'http://localhost:3000',
@@ -170,6 +171,8 @@ function sendUpstreamFailure(response, { status, error, label, message }) {
 const COACH_ENDPOINT_MAX_LENGTH = 500
 const COACH_MODEL_MAX_LENGTH = 200
 const COACH_API_KEY_MAX_LENGTH = 500
+const COACH_CHAT_CONTENT_MAX_LENGTH = 4000
+const COACH_CHAT_CONTEXT_MAX_LENGTH = 6000
 
 function readCoachText(value, { label, maxLength }) {
   if (value === undefined || value === null) return undefined
@@ -250,6 +253,26 @@ function parseCoachMessages(value) {
   })
 }
 
+function readCoachChatContent(value) {
+  if (typeof value !== 'string') throw new TypeError('Mesaj içeriği gerekli.')
+  const text = value.trim()
+  if (!text) throw new TypeError('Mesaj içeriği boş olamaz.')
+  if (text.length > COACH_CHAT_CONTENT_MAX_LENGTH) {
+    throw new TypeError('Mesaj içeriği çok uzun.')
+  }
+  return text
+}
+
+function readCoachChatContext(value) {
+  if (value === undefined || value === null) return ''
+  if (typeof value !== 'string') throw new TypeError('Bağlam metin olmalı.')
+  const text = value.trim()
+  if (text.length > COACH_CHAT_CONTEXT_MAX_LENGTH) {
+    throw new TypeError('Bağlam çok uzun.')
+  }
+  return text
+}
+
 function sendCoachFailure(response, error, logger) {
   if (error instanceof TypeError) {
     return response.status(400).json({ error: error.message })
@@ -276,6 +299,7 @@ export function createDashboardApp({
   fetchWeather = getWeatherForecast,
   fetchRunRepeat = getRunRepeatShoeInfo,
   coachConfigStore = null,
+  coachChatStore = null,
   coachLlm = createCoachLlmService(),
   logger = console,
 } = {}) {
@@ -525,6 +549,56 @@ export function createDashboardApp({
       response.json(result)
     } catch (error) {
       sendCoachFailure(response, error, logger)
+    }
+  })
+
+  const coachChatUnavailable = response => response.status(503).json({
+    error: 'AI koç sohbeti bu sunucuda kullanılamıyor.',
+  })
+
+  app.get('/api/coach/chat', async (_request, response) => {
+    if (!coachChatStore) return coachChatUnavailable(response)
+    response.json(await coachChatStore.load())
+  })
+
+  app.post('/api/coach/chat', async (request, response) => {
+    if (!coachChatStore || !coachConfigStore) return coachChatUnavailable(response)
+
+    try {
+      const body = request.body && typeof request.body === 'object' ? request.body : {}
+      const content = readCoachChatContent(body.content)
+      const context = readCoachChatContext(body.context)
+      const stored = await coachConfigStore.get()
+      if (!stored?.endpoint || !stored?.model) {
+        throw new TypeError('Önce sağlayıcı ayarlarını kaydedin.')
+      }
+
+      const chat = await coachChatStore.load()
+      const messages = buildChatMessages({
+        storedMessages: chat.messages,
+        content,
+        context,
+      })
+
+      const result = await coachLlm.complete(
+        { endpoint: stored.endpoint, apiKey: stored.apiKey || '', model: stored.model },
+        { model: stored.model, messages, temperature: 0.4, maxTokens: 1200 },
+      )
+
+      response.json(await coachChatStore.appendExchange(content, result.content))
+    } catch (error) {
+      sendCoachFailure(response, error, logger)
+    }
+  })
+
+  app.delete('/api/coach/chat', async (_request, response) => {
+    if (!coachChatStore) return coachChatUnavailable(response)
+
+    try {
+      response.json(await coachChatStore.clear())
+    } catch (error) {
+      logger.error?.('AI koç sohbeti temizlenemedi:', error?.message || 'bilinmeyen hata')
+      response.status(500).json({ error: 'Sohbet temizlenemedi. Yeniden deneyin.' })
     }
   })
 

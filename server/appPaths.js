@@ -31,6 +31,7 @@ export function getCredentialPaths({
     multiFilePath: path.join(directory, 'providers.json'),
     keyPath: path.join(directory, 'credential.key'),
     coachConfigPath: path.join(directory, 'coach-llm.json'),
+    chatPath: path.join(directory, 'coach-chat.json'),
     legacyFilePath: overrideDirectory || !rootDir ? '' : path.join(rootDir, '.local', 'credentials.json'),
   }
 }

@@ -7,6 +7,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { createCredentialStore } from '../server/credentialStore.js'
 import { createCoachConfigStore } from '../server/coachConfigStore.js'
+import { createCoachChatStore } from '../server/coachChatStore.js'
 import { startDashboardServer, closeServer } from '../server/start.js'
 import { getCredentialPaths } from '../server/appPaths.js'
 import { setupAuthIpc, handleStravaCallback } from './auth-store.mjs'
@@ -62,6 +63,26 @@ async function createCoachStore() {
 
   return createCoachConfigStore({
     filePath: paths.coachConfigPath,
+    encrypt: async (value) => {
+      const encrypted = await safeStorage.encryptStringAsync(value)
+      return encrypted.toString('base64')
+    },
+    decrypt: async (value) => {
+      const decrypted = await safeStorage.decryptStringAsync(Buffer.from(value, 'base64'))
+      return decrypted.result
+    },
+  })
+}
+
+async function createCoachChatStore() {
+  const paths = getCredentialPaths({ rootDir: app.getAppPath() })
+  const encryptionAvailable = await safeStorage.isAsyncEncryptionAvailable()
+  if (!encryptionAvailable) {
+    throw new Error('Güvenli depolama şifreleme (safeStorage) kullanılamıyor.')
+  }
+
+  return createCoachConfigStore({
+    filePath: paths.chatPath,
     encrypt: async (value) => {
       const encrypted = await safeStorage.encryptStringAsync(value)
       return encrypted.toString('base64')
@@ -145,11 +166,13 @@ async function startDesktop() {
   console.log('[main] startDesktop: creating credential store...')
   credentialStore = await createStore()
   const coachConfigStore = await createCoachStore()
+  const coachChatStore = await createCoachChatStore()
   console.log('[main] startDesktop: credential store created, starting dashboard server...')
 
   const started = await startDashboardServer({
     credentialStore,
     coachConfigStore,
+    coachChatStore,
     authToken,
     onStravaCallback: ({ code, state }) => handleStravaCallback(code, state),
     staticDir: resolveStaticDir(),
