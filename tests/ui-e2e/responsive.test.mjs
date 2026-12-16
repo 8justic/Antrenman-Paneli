@@ -290,6 +290,27 @@ test('kart modu uzun ada, eksik alana ve boş sonuca dayanır', async () => {
     await clickTab(session.page, 'Etkinlikler')
     await session.page.waitForSelector('.record-card', { timeout: 20000 })
 
+    // Eksik alan '—' olarak basılmalı, 'undefined'/'null' asla görünmemeli.
+    // Somut kanıt: koşu olmayan bir kartın Pace alanı '—' olur (formatActivityPace).
+    // NOT: Bu kontrol uzun metin enjeksiyonundan ÖNCE çalışmalı; enjeksiyon dd'leri bozar.
+    const bodies = await session.page.locator('.record-card').allInnerTexts()
+    const badCards = bodies.filter(text => /undefined|null/.test(text))
+    assert.deepEqual(badCards.map(t => t.slice(0, 60)), [], 'kartta undefined/null var')
+    const paceGaps = await session.page.evaluate(() => {
+      const gaps = []
+      for (const card of document.querySelectorAll('.record-card')) {
+        const fields = [...card.querySelectorAll('.record-card-field')]
+        const type = fields.find(f => f.querySelector('dt')?.textContent.trim() === 'Tür')
+        const pace = fields.find(f => f.querySelector('dt')?.textContent.trim() === 'Pace')
+        const typeText = type?.querySelector('dd')?.textContent.trim() || ''
+        if (!/^Run$/i.test(typeText) && pace) gaps.push(pace.querySelector('dd')?.textContent.trim())
+      }
+      return gaps
+    })
+    assert.ok(paceGaps.length > 0, 'koşu dışı kart bulunamadı, eksik alan testi anlamsız')
+    assert.deepEqual([...new Set(paceGaps)], ['—'],
+      `koşu dışı Pace alanı '—' değil: ${paceGaps.join(', ')}`)
+
     // Boşluksuz uzun metin karttan taşmamalı (gerçek Strava adları böyle)
     const tight = await session.page.evaluate(() => {
       const noise = 'X'.repeat(80)
@@ -307,15 +328,6 @@ test('kart modu uzun ada, eksik alana ve boş sonuca dayanır', async () => {
     assert.ok(tight.injected > 0, 'uzun metin testi hiçbir hedef bulamadı')
     assert.deepEqual(tight.clipped, [], 'kart metni kırpıldı/taştı')
     assert.ok(tight.pageOverflow <= 2, `uzun metin belgeyi taşırdı: +${tight.pageOverflow}px`)
-
-    // Eksik alan '—' olmalı, 'undefined'/'null' asla görünmemeli.
-    // Etkinlik fixture'ında average_heartrate null olan kayıt var mı bakılmaksızın
-    // tüm kartlar taranır; boş değer '—' basmalı.
-    const bodies = await session.page.locator('.record-card').allInnerTexts()
-    const badCards = bodies.filter(text => /undefined|null/.test(text))
-    assert.deepEqual(badCards.map(t => t.slice(0, 60)), [], 'kartta undefined/null var')
-    const dashCards = bodies.filter(text => text.includes('—')).length
-    assert.ok(dashCards > 0, 'eksik alan hiç — olarak basılmamış (fixture eksik alan içermiyor olabilir)')
 
     // Ayrıntı açılınca da kart/belge taşmamalı (detailsFullWidth içeriği kart modunda
     // artık yatay kaydırıcı DIŞINDA render ediliyor).

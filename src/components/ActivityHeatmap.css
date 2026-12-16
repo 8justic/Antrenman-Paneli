@@ -1138,7 +1138,7 @@
   .heatmap-week-date-range {
     white-space: normal;
     overflow-wrap: anywhere;
-    line-height: 1.15;
+    line-height: var(--line-height-tight);
   }
 
   .heatmap-weekly-header {

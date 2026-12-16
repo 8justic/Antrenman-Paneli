@@ -20,8 +20,12 @@ export default function useCompactLayout(query = DEFAULT_QUERY) {
       media.addEventListener('change', handleChange)
       return () => media.removeEventListener('change', handleChange)
     }
-    media.addListener(handleChange)
-    return () => media.removeListener(handleChange)
+    // Eski Safari/Firefox: addListener. API hiç yoksa çökme yerine sessiz kal.
+    if (typeof media.addListener === 'function') {
+      media.addListener(handleChange)
+      return () => media.removeListener(handleChange)
+    }
+    return undefined
   }, [query])
 
   return compact
