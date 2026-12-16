@@ -74,26 +74,6 @@ async function createCoachStore() {
   })
 }
 
-async function createCoachChatStore() {
-  const paths = getCredentialPaths({ rootDir: app.getAppPath() })
-  const encryptionAvailable = await safeStorage.isAsyncEncryptionAvailable()
-  if (!encryptionAvailable) {
-    throw new Error('Güvenli depolama şifreleme (safeStorage) kullanılamıyor.')
-  }
-
-  return createCoachConfigStore({
-    filePath: paths.chatPath,
-    encrypt: async (value) => {
-      const encrypted = await safeStorage.encryptStringAsync(value)
-      return encrypted.toString('base64')
-    },
-    decrypt: async (value) => {
-      const decrypted = await safeStorage.decryptStringAsync(Buffer.from(value, 'base64'))
-      return decrypted.result
-    },
-  })
-}
-
 function isExternalUrl(url) {
   if (!/^https?:\/\//i.test(url)) return false
   if (!dashboardUrl) return true
