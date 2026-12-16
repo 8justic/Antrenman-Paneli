@@ -11,6 +11,16 @@ import { getCredentialPaths } from '../server/appPaths.js'
 import { setupAuthIpc, handleStravaCallback } from './auth-store.mjs'
 import { loadDesktopEnv } from './envLoader.mjs'
 
+// Uygulama bir terminalden başlatılıp terminal kapatılırsa stdout/stderr borusu
+// kopar; console.* yazımı EPIPE fırlatıp ana süreci çökertiyordu ("A JavaScript
+// error occurred in the main process"). EPIPE'ı yut, diğer hataları koru.
+for (const stream of [process.stdout, process.stderr]) {
+  stream?.on?.('error', error => {
+    if (error?.code === 'EPIPE') return
+    throw error
+  })
+}
+
 const authToken = crypto.randomBytes(32).toString('hex')
 const isSmokeTest = process.argv.includes('--smoke-test')
 const devServerUrl = String(process.env.VITE_DEV_SERVER_URL || '').trim()
