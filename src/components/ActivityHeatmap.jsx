@@ -142,6 +142,8 @@ export default function ActivityHeatmap({
   const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth());
   const [showDetails, setShowDetails] = useState(false);
   const [detailDay, setDetailDay] = useState(null);
+  const [showWeeklyWrap, setShowWeeklyWrap] = useState(false);
+  const [showMonthlyWrap, setShowMonthlyWrap] = useState(false);
 
   // ============ COLOR SYSTEM (Design System Tokens) ============
   // Using CSS variables from design system instead of hardcoded colors
@@ -527,6 +529,26 @@ export default function ActivityHeatmap({
               ))}
             </select>
             {renderViewToggle()}
+            <div className="heatmap-wrap-buttons">
+              <button
+                type="button"
+                className="heatmap-wrap-btn"
+                onClick={() => setShowWeeklyWrap(true)}
+                title="Haftalık Wrapped raporu"
+                aria-label="Haftalık Wrapped raporu"
+              >
+                📊 Haftalık Wrapped
+              </button>
+              <button
+                type="button"
+                className="heatmap-wrap-btn heatmap-wrap-btn-monthly"
+                onClick={() => setShowMonthlyWrap(true)}
+                title="Aylık Wrapped raporu"
+                aria-label="Aylık Wrapped raporu"
+              >
+                🗓️ Aylık Wrapped
+              </button>
+            </div>
           </div>
         </div>
 
@@ -750,11 +772,180 @@ export default function ActivityHeatmap({
     </div>
   );
 
+  // ============ WEEKLY WRAPPED MODAL ============
+  const WeeklyWrapModal = () => {
+    const lastWeek = [...monthWeeks].reverse().find(w => w.some(d => d.count > 0));
+    if (!lastWeek) return null;
+
+    const weekTSS = lastWeek.reduce((s, d) => s + d.tss, 0);
+    const weekDuration = lastWeek.reduce((s, d) => s + d.duration, 0);
+    const weekCount = lastWeek.reduce((s, d) => s + d.count, 0);
+    const activeDays = lastWeek.filter(d => d.count > 0).length;
+    const weekDates = lastWeek
+      .filter(d => d.isCurrentMonth)
+      .map(d => d.date)
+      .filter(Boolean);
+    const weekStart = weekDates.length > 0 ? weekDates[0] : null;
+    const weekEnd = weekDates.length > 0 ? weekDates[weekDates.length - 1] : null;
+
+    return (
+      <div className="heatmap-wrap-overlay" onClick={() => setShowWeeklyWrap(false)}>
+        <div className="heatmap-wrap-panel" onClick={e => e.stopPropagation()}>
+          <div className="heatmap-wrap-header">
+            <button
+              type="button"
+              className="heatmap-wrap-close"
+              onClick={() => setShowWeeklyWrap(false)}
+              aria-label="Kapat"
+            >
+              ×
+            </button>
+            <h3 className="heatmap-wrap-title">Haftalık Wrapped</h3>
+          </div>
+          <div className="heatmap-wrap-body">
+            <div className="heatmap-wrap-date">
+              {weekStart && weekEnd
+                ? `${formatShortDate(weekStart)} – ${formatShortDate(weekEnd)}`
+                : 'Bu hafta'}
+            </div>
+            <div className="heatmap-wrap-stats">
+              <div className="heatmap-wrap-stat">
+                <span className="heatmap-wrap-value">{Math.round(weekTSS)}</span>
+                <span className="heatmap-wrap-label">Toplam TSS</span>
+              </div>
+              <div className="heatmap-wrap-stat">
+                <span className="heatmap-wrap-value">{formatDuration(weekDuration)}</span>
+                <span className="heatmap-wrap-label">Toplam Süre</span>
+              </div>
+              <div className="heatmap-wrap-stat">
+                <span className="heatmap-wrap-value">{weekCount}</span>
+                <span className="heatmap-wrap-label">Aktivite</span>
+              </div>
+              <div className="heatmap-wrap-stat">
+                <span className="heatmap-wrap-value">{activeDays}</span>
+                <span className="heatmap-wrap-label">Etkin Gün</span>
+              </div>
+            </div>
+            <div className="heatmap-wrap-activities">
+              {lastWeek
+                .filter(d => d.count > 0)
+                .flatMap(d => d.activities)
+                .slice(0, 6)
+                .map((act, idx) => (
+                  <div key={idx} className="heatmap-wrap-activity">
+                    <div className="heatmap-wrap-activity-dot" style={{ backgroundColor: SPORT_COLORS[sportKey(act.type || act.sport)] }} />
+                    <div className="heatmap-wrap-activity-info">
+                      <div className="heatmap-wrap-activity-name">{act.name || act.type || 'Aktivite'}</div>
+                      <div className="heatmap-wrap-activity-details">
+                        {act.distance && <span>{Math.round(act.distance / 1000 * 100) / 100} km</span>}
+                        {act.moving_time && <span>{Math.floor(act.moving_time / 60)} dk</span>}
+                        {(act.icu_training_load || act.tss) && <span>{Math.round(act.icu_training_load || act.tss)} TSS</span>}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  // ============ MONTHLY WRAPPED MODAL ============
+  const MonthlyWrapModal = () => {
+    const monthTSS = monthTotal.tss;
+    const monthDuration = monthTotal.duration;
+    const monthCount = monthTotal.count;
+    const monthDays = monthTotal.days;
+    const monthAvg = monthDays > 0 ? Math.round(monthTSS / monthDays) : 0;
+    const activeDays = monthWeeks.reduce((s, w) => s + w.filter(d => d.count > 0).length, 0);
+
+    const allActivities = monthWeeks.flatMap(w =>
+      w.filter(d => d.isCurrentMonth).flatMap(d => d.activities)
+    );
+
+    const topActivity = allActivities
+      .reduce((acc, act) => {
+        const key = act.name || act.type || 'Aktivite';
+        acc[key] = (acc[key] || 0) + 1;
+        return acc;
+      }, {});
+
+    const topName = Object.entries(topActivity).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+
+    return (
+      <div className="heatmap-wrap-overlay" onClick={() => setShowMonthlyWrap(false)}>
+        <div className="heatmap-wrap-panel" onClick={e => e.stopPropagation()}>
+          <div className="heatmap-wrap-header">
+            <button
+              type="button"
+              className="heatmap-wrap-close"
+              onClick={() => setShowMonthlyWrap(false)}
+              aria-label="Kapat"
+            >
+              ×
+            </button>
+            <h3 className="heatmap-wrap-title">Aylık Wrapped</h3>
+          </div>
+          <div className="heatmap-wrap-body">
+            <div className="heatmap-wrap-date">
+              {new Date(year, selectedMonth, 1).toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })}
+            </div>
+            <div className="heatmap-wrap-stats">
+              <div className="heatmap-wrap-stat">
+                <span className="heatmap-wrap-value">{Math.round(monthTSS)}</span>
+                <span className="heatmap-wrap-label">Toplam TSS</span>
+              </div>
+              <div className="heatmap-wrap-stat">
+                <span className="heatmap-wrap-value">{formatDuration(monthDuration)}</span>
+                <span className="heatmap-wrap-label">Toplam Süre</span>
+              </div>
+              <div className="heatmap-wrap-stat">
+                <span className="heatmap-wrap-value">{monthCount}</span>
+                <span className="heatmap-wrap-label">Aktivite</span>
+              </div>
+              <div className="heatmap-wrap-stat">
+                <span className="heatmap-wrap-value">{activeDays}</span>
+                <span className="heatmap-wrap-label">Etkin Gün</span>
+              </div>
+              <div className="heatmap-wrap-stat">
+                <span className="heatmap-wrap-value">{monthAvg}</span>
+                <span className="heatmap-wrap-label">Ort. TSS/Gün</span>
+              </div>
+              <div className="heatmap-wrap-stat">
+                <span className="heatmap-wrap-value">{topName}</span>
+                <span className="heatmap-wrap-label">En Çok Yapılan</span>
+              </div>
+            </div>
+            <div className="heatmap-wrap-activities">
+              {allActivities.slice(0, 8).map((act, idx) => (
+                <div key={idx} className="heatmap-wrap-activity">
+                  <div className="heatmap-wrap-activity-dot" style={{ backgroundColor: SPORT_COLORS[sportKey(act.type || act.sport)] }} />
+                  <div className="heatmap-wrap-activity-info">
+                    <div className="heatmap-wrap-activity-name">{act.name || act.type || 'Aktivite'}</div>
+                    <div className="heatmap-wrap-activity-details">
+                      {act.distance && <span>{Math.round(act.distance / 1000 * 100) / 100} km</span>}
+                      {act.moving_time && <span>{Math.floor(act.moving_time / 60)} dk</span>}
+                      {(act.icu_training_load || act.tss) && <span>{Math.round(act.icu_training_load || act.tss)} TSS</span>}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   // ============ RENDER ============
   return (
     <div className={`activity-heatmap ${className}`} style={{ width: width || '100%', fontFamily: 'inherit' }}>
       <div className="heatmap-container">
         {viewMode === 'month' ? <MonthView /> : <YearView />}
+
+        {showWeeklyWrap && <WeeklyWrapModal />}
+        {showMonthlyWrap && <MonthlyWrapModal />}
 
         {/* Detail Panel */}
         {showDetails && detailDay && (
