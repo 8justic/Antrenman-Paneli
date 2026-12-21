@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
+import html2canvas from 'html2canvas';
 import './ActivityHeatmap.css';
 
 const ZONE_LABELS = {
@@ -694,8 +695,12 @@ export default function ActivityHeatmap({
     count: yearMonths.reduce((s, m) => s + m.count, 0),
   }), [yearMonths]);
 
+  const handleDownloadYearlyPNG = async () => {
+    downloadYearlyPNG();
+  };
+
   const YearView = () => (
-    <div className="heatmap-year-view">
+    <div className="heatmap-year-view" key={selectedMonth}>
       <div className="heatmap-header-bar">
         <div className="heatmap-title">
           <h2>{year} Yılı</h2>
@@ -703,6 +708,18 @@ export default function ActivityHeatmap({
             Toplam <strong>{Math.round(yearTotal.tss)}</strong> TSS · <strong>{yearTotal.count}</strong> aktivite · <strong>{formatDuration(yearTotal.duration)}</strong>
           </div>
         </div>
+        <div className="heatmap-year-actions">
+          <button
+            type="button"
+            className="heatmap-wrap-download"
+            onClick={handleDownloadYearlyPNG}
+            title="Yıllık Wrapped olarak PNG indir"
+            aria-label="Yıllık Wrapped PNG indir"
+          >
+            📥
+          </button>
+        </div>
+
         <div className="heatmap-controls">{renderViewToggle()}</div>
       </div>
 
@@ -778,6 +795,10 @@ export default function ActivityHeatmap({
     if (!lastWeek) return null;
 
     const weekTSS = lastWeek.reduce((s, d) => s + d.tss, 0);
+
+    const handleDownloadWeeklyPNG = async () => {
+      downloadWeeklyPNG();
+    };
     const weekDuration = lastWeek.reduce((s, d) => s + d.duration, 0);
     const weekCount = lastWeek.reduce((s, d) => s + d.count, 0);
     const activeDays = lastWeek.filter(d => d.count > 0).length;
@@ -789,17 +810,28 @@ export default function ActivityHeatmap({
     const weekEnd = weekDates.length > 0 ? weekDates[weekDates.length - 1] : null;
 
     return (
-      <div className="heatmap-wrap-overlay" onClick={() => setShowWeeklyWrap(false)}>
+      <div className="heatmap-wrap-overlay" data-view="weekly" key={selectedMonth} onClick={() => setShowWeeklyWrap(false)}>
         <div className="heatmap-wrap-panel" onClick={e => e.stopPropagation()}>
           <div className="heatmap-wrap-header">
-            <button
-              type="button"
-              className="heatmap-wrap-close"
-              onClick={() => setShowWeeklyWrap(false)}
-              aria-label="Kapat"
-            >
-              ×
-            </button>
+            <div className="heatmap-wrap-header-actions">
+              <button
+                type="button"
+                className="heatmap-wrap-download"
+                onClick={handleDownloadWeeklyPNG}
+                title="Haftalık Wrapped olarak PNG indir"
+                aria-label="Haftalık Wrapped PNG indir"
+              >
+                📥
+              </button>
+              <button
+                type="button"
+                className="heatmap-wrap-close"
+                onClick={() => setShowWeeklyWrap(false)}
+                aria-label="Kapat"
+              >
+                ×
+              </button>
+            </div>
             <h3 className="heatmap-wrap-title">Haftalık Wrapped</h3>
           </div>
           <div className="heatmap-wrap-body">
@@ -854,6 +886,10 @@ export default function ActivityHeatmap({
   // ============ MONTHLY WRAPPED MODAL ============
   const MonthlyWrapModal = () => {
     const monthTSS = monthTotal.tss;
+
+    const handleDownloadMonthlyPNG = async () => {
+      downloadMonthlyPNG();
+    };
     const monthDuration = monthTotal.duration;
     const monthCount = monthTotal.count;
     const monthDays = monthTotal.days;
@@ -874,17 +910,28 @@ export default function ActivityHeatmap({
     const topName = Object.entries(topActivity).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
 
     return (
-      <div className="heatmap-wrap-overlay" onClick={() => setShowMonthlyWrap(false)}>
+      <div className="heatmap-wrap-overlay" data-view="monthly" key={selectedMonth} onClick={() => setShowMonthlyWrap(false)}>
         <div className="heatmap-wrap-panel" onClick={e => e.stopPropagation()}>
           <div className="heatmap-wrap-header">
-            <button
-              type="button"
-              className="heatmap-wrap-close"
-              onClick={() => setShowMonthlyWrap(false)}
-              aria-label="Kapat"
-            >
-              ×
-            </button>
+            <div className="heatmap-wrap-header-actions">
+              <button
+                type="button"
+                className="heatmap-wrap-download"
+                onClick={handleDownloadMonthlyPNG}
+                title="Aylık Wrapped olarak PNG indir"
+                aria-label="Aylık Wrapped PNG indir"
+              >
+                📥
+              </button>
+              <button
+                type="button"
+                className="heatmap-wrap-close"
+                onClick={() => setShowMonthlyWrap(false)}
+                aria-label="Kapat"
+              >
+                ×
+              </button>
+            </div>
             <h3 className="heatmap-wrap-title">Aylık Wrapped</h3>
           </div>
           <div className="heatmap-wrap-body">
@@ -1062,6 +1109,55 @@ export default function ActivityHeatmap({
     </div>
   );
 }
+
+// ============ WRAPPED PNG DISA AKTARIM ============
+// Modallerde kartın kendisi yakalanır; karartılmış tam ekran arka plan PNG'ye
+// girmesin. İndirme/kapat düğmeleri ve görünüm seçici de görsele dahil edilmez.
+const IGNORED_EXPORT_CLASSES = ['heatmap-wrap-download', 'heatmap-wrap-close', 'heatmap-controls'];
+
+const today = () => new Date().toISOString().split('T')[0];
+
+const exportPNG = async ({ selector, innerSelector, fileName, solidBackground }) => {
+  const root = document.querySelector(selector);
+  if (!root) return;
+  const target = (innerSelector && root.querySelector(innerSelector)) || root;
+  try {
+    const canvas = await html2canvas(target, {
+      backgroundColor: solidBackground ? getComputedStyle(document.body).backgroundColor : null,
+      scale: 2,
+      useCORS: true,
+      ignoreElements: (el) => IGNORED_EXPORT_CLASSES.some((cls) => el.classList?.contains(cls)),
+    });
+    const link = document.createElement('a');
+    link.download = fileName;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  } catch (error) {
+    console.error('Wrapped PNG indirilemedi:', error);
+  }
+};
+
+const downloadWeeklyPNG = () =>
+  exportPNG({
+    selector: '.heatmap-wrap-overlay[data-view="weekly"]',
+    innerSelector: '.heatmap-wrap-panel',
+    fileName: `haftalik-wrapped-${today()}.png`,
+  });
+
+const downloadMonthlyPNG = () =>
+  exportPNG({
+    selector: '.heatmap-wrap-overlay[data-view="monthly"]',
+    innerSelector: '.heatmap-wrap-panel',
+    fileName: `aylik-wrapped-${today()}.png`,
+  });
+
+// Yıllık görünüm bir modal değil, ısı haritasının kendisi: sayfanın rengiyle yakalanır.
+const downloadYearlyPNG = () =>
+  exportPNG({
+    selector: '.heatmap-year-view',
+    fileName: `yillik-wrapped-${today()}.png`,
+    solidBackground: true,
+  });
 
 ActivityHeatmap.propTypes = {
   activities: PropTypes.arrayOf(PropTypes.object),
