@@ -17,6 +17,7 @@ Antrenman Paneli, Intervals.icu platformundan gelen antrenman ve toparlanma (wel
 - **Etkinlikler:** Antrenman kayıtları, mesafe, süre, pace, nabız
 - **Koç yorumu:** Yerel kurallarla üretilen antrenman yorumu
 - **Haftalık özet:** Serbest tarih aralığıyla yazdırılabilir rapor ve sporcu notu
+- **Isı haritası ve wrapped raporları:** Aylık/yıllık ısı haritası, haftalık/aylık/yıllık özet kartları, PNG olarak indirme
 - **Antrenman dağılımı:** Polarizasyon ve yoğunluk analizi
 - **Lab modu:** Deneysel nabız bölgeleri, zirve değerleri, kilometre splitleri (`/lab`)
 - **Yönetim paneli:** Ayrı, çevrimdışı 8 haftalık mühendislik/bakım paneli (`Yonetim-Paneli.html`)
@@ -91,6 +92,21 @@ Güncel durum kartları, fitness trend önerisi ve etkinlik insight'ları burada
 4. İsteğe bağlı olarak **Sporcu notu** ekleyin.
 5. **Raporu aç ve yazdır** düğmesine basın. Seçilen dönemin etkinlikleri, yük metrikleri, CTL/ATL/TSB değerleri ve sporcu notu içeren rapor açılır.
 
+### Isı Haritası ve Wrapped Raporları
+
+Isı haritası antrenman yükünü gün gün gösterir ve **ay** / **yıl** görünümleri arasında geçiş yapar. Ay seçicinin yanındaki düğmeler özet kartlarını açar:
+
+1. **📊 Haftalık Wrapped** — seçili aydaki son aktif haftanın toplam TSS, toplam süre, aktivite ve etkin gün sayısını 9:16 özet kartında gösterir.
+2. **🗓️ Aylık Wrapped** — seçili ayın toplam TSS, süre, aktivite, etkin gün, ortalama TSS/gün ve en sık yapılan etkinliğini gösterir.
+3. **Yıl görünümü** — yıl toplamını (TSS, aktivite, süre) ve 12 ayın ısı haritasını tek tabloda gösterir.
+
+Bu ekranların başlığındaki **📥** düğmesi o ekranı **PNG** olarak indirir:
+
+- Dosya adları `haftalik-wrapped-<yıl-ay-gün>.png`, `aylik-wrapped-<yıl-ay-gün>.png` ve `yillik-wrapped-<yıl-ay-gün>.png` biçimindedir.
+- Görsele yalnızca kartın kendisi girer; 📥/× düğmeleri ve ay/görünüm seçici dışarıda bırakılır.
+- Görsel 2× ölçekle üretilir, sosyal medyada ve yazdırmada net kalır.
+- Ay değiştirildiğinde açık wrapped kartı o ayın verisiyle baştan oluşturulur, eski ayın değerleri ekranda kalmaz.
+
 ### Lab (`/lab`)
 
 Deneysel ekranda nabız bölgeleri, zirve değerler ve kilometre split'leri incelenebilir. `VITE_LAB_MODE=false` yapılarak kapatılabilir.
@@ -161,6 +177,8 @@ Paketlenmiş uygulamayı kurduktan sonra masaüstü kısayolundan başlatabilirs
 
 | Sürüm | Tarih | Değişiklik |
 |-------|-------|------------|
+| 1.2.5 | Aralık 2026 | Isı haritasında haftalık ve aylık wrapped özet kartları; haftalık/aylık/yıllık ekranları PNG olarak indirme; AI Koç sohbet paneli. |
+| 1.2.4 | Aralık 2026 | Yenilenen ısı haritası (tam genişlik aylık ızgara, yıl görünümü, ACWR göstergeleri), Strava OAuth bağlantısı ve ayakkabı takibi. |
 | 1.2.1 | Kasım 2026 | Haftalık özet özel tarih aralığı sorunu düzeltildi; masaüstü pop-up yazdırma yedeği eklendi; CTL/ATL/TSB dönem sonuna göre filtrelendi. |
 | 1.2.0 | 2026 | Masaüstü Electron paketleme, bağımsız yönetim paneli, paylaşılabilir HTML ve Lab güç kaldırma. |
 | 1.1.0 | — | Güvenlik testleri, tasarım tokenları, özet ekranı iyileştirmeleri. |
