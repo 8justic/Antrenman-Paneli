@@ -32,7 +32,7 @@ test('buildCoachChatContext includes recent activities and drops older ones', ()
     ],
   }, { now })
 
-  assert.match(context, /Haftalık Özet/)
+  assert.match(context, /Son 7 Gün Antrenman Özeti/)
   assert.match(context, /Kısa koşu/)
   assert.match(context, /Son 14 Günün Antrenmanları/)
   assert.ok(!context.includes('Eski sürüş'))

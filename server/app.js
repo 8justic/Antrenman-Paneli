@@ -580,9 +580,11 @@ export function createDashboardApp({
         context,
       })
 
+      // maxTokens 4000: akıl yürüten modeller küçük bütçede iç düşüncede
+      // kalıp boş content döndürüyor (bkz. coachLlm REASONING_EXHAUSTED).
       const result = await coachLlm.complete(
         { endpoint: stored.endpoint, apiKey: stored.apiKey || '', model: stored.model },
-        { model: stored.model, messages, temperature: 0.4, maxTokens: 1200 },
+        { model: stored.model, messages, temperature: 0.4, maxTokens: 4000 },
       )
 
       response.json(await coachChatStore.appendExchange(content, result.content))

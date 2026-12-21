@@ -10,6 +10,10 @@
 
 import { requestDashboardApi } from '../services/intervalsApi.js'
 import { toModelsEndpoint } from '../../server/coachLlm.js'
+import {
+  filterWeekActivities,
+  getDefaultSummaryRange,
+} from './weeklySummary.js'
 
 const DEFAULT_PROMPT_TEMPLATE = `Sen deneyimli bir antrenman koçusun. Sporculuk verilerini analiz edip, yapıcı, eyleme geçirilebilir ve kişiselleştirilmiş notlar üret.
 
@@ -362,7 +366,8 @@ export async function generateCoachNotes(data = {}, options = {}) {
   try {
     const result = await requestServer(COACH_COMPLETE_PATH, {
       method: 'POST',
-      body: JSON.stringify({ model, messages, temperature, maxTokens: 1600 }),
+      body: JSON.stringify({ model, messages, temperature, maxTokens: 4000 }),
+      timeoutMs: 125000,
     })
     const content = String(result?.content || '').trim()
     if (!content) throw new Error('LLM boş yanıt döndürdü')
@@ -375,7 +380,7 @@ export async function generateCoachNotes(data = {}, options = {}) {
       model,
       messages,
       temperature,
-      maxTokens: 1600,
+      maxTokens: 4000,
       onProgress,
     })
   }
@@ -403,13 +408,133 @@ export function buildCoachPrompt(data = {}, promptTemplate = DEFAULT_PROMPT_TEMP
 }
 
 /**
- * Build structured data summary for prompt
+ * Intervals.icu wellness satırlarındaki gerçek alan adlarını okur.
+ * Eski kod sleep_hours / hrv / rhr bekliyordu; API sleepSecs / hrvSDNN /
+ * restingHR döndürdüğü için koç istemi uyku ve HRV "0" görüyordu.
  */
-export function buildDataSummary(data) {
+function numberOrNull(value) {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function sleepHoursOf(record) {
+  const hours = numberOrNull(record?.sleep_hours);
+  if (hours !== null) return hours;
+  const seconds = numberOrNull(record?.sleepSecs ?? record?.sleep_secs);
+  return seconds && seconds > 0 ? seconds / 3600 : null;
+}
+
+function hrvOf(record) {
+  return numberOrNull(record?.hrv ?? record?.hrvSDNN ?? record?.hrv_sdnn);
+}
+
+function restingHrOf(record) {
+  return numberOrNull(record?.rhr ?? record?.restingHR ?? record?.resting_hr);
+}
+
+function fatigueOf(record) {
+  return numberOrNull(record?.fatigue ?? record?.self_reported_fatigue);
+}
+
+function averageOf(values) {
+  const known = values.filter(value => value !== null);
+  if (!known.length) return null;
+  return known.reduce((sum, value) => sum + value, 0) / known.length;
+}
+
+function activityTypeOf(activity) {
+  return String(activity?.type || activity?.sport || activity?.activity_type || '');
+}
+
+/**
+ * Haftalık etkinliği türlerine göre sayar (AI koç isteminde kullanılır).
+ */
+function countActivitiesByType(activities) {
+  let runCount = 0;
+  let rideCount = 0;
+  let swimCount = 0;
+  for (const activity of activities) {
+    const type = activityTypeOf(activity);
+    if (/run|treadmill|trail|walk/i.test(type)) runCount += 1;
+    else if (/ride|cycl|bike|spin/i.test(type)) rideCount += 1;
+    else if (/swim/i.test(type)) swimCount += 1;
+  }
+  return {
+    runCount,
+    rideCount,
+    swimCount,
+    otherCount: Math.max(0, activities.length - runCount - rideCount - swimCount),
+  };
+}
+
+/**
+ * Etkinlik/wellness satırının gün damgasını döndürür (ms). Okunamayan
+ * tarihler null döner ve son 7 gün penceresinin dışında kalır.
+ */
+function activityTimestamp(activity) {
+  const raw = activity?.start_date_local || activity?.start_date || activity?.date;
+  if (!raw) return null;
+  const timestamp = new Date(raw).valueOf();
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+function wellnessTimestamp(row) {
+  const key = String(row?.date || row?.id || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(key)) return null;
+  const timestamp = new Date(`${key}T12:00:00`).valueOf();
+  return Number.isFinite(timestamp) ? timestamp : null;
+}
+
+/**
+ * Son `days` güne ait satırları en yeniden eskiye döndürür.
+ */
+function rowsWithinLastDays(rows, { getTimestamp, days = 7, now = Date.now() }) {
+  const since = now - days * 24 * 60 * 60 * 1000;
+  return (Array.isArray(rows) ? rows : [])
+    .map(row => ({ row, timestamp: getTimestamp(row) }))
+    .filter(entry => entry.timestamp !== null && entry.timestamp >= since && entry.timestamp <= now + 24 * 60 * 60 * 1000)
+    .sort((a, b) => b.timestamp - a.timestamp)
+    .map(entry => entry.row);
+}
+
+function formatDayKey(timestamp) {
+  const date = new Date(timestamp);
+  const pad = value => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/**
+ * Build structured data summary for prompt
+ * @param {{ now?: number|Date }} [options] Test edilebilirlik için "bugün"ü sabitlemeye yarar.
+ */
+export function buildDataSummary(data, { now: nowOption } = {}) {
   const sections = [];
+  const activityRows = Array.isArray(data.activities) ? data.activities : null;
+  const now = nowOption instanceof Date ? nowOption.valueOf() : (nowOption != null && Number.isFinite(Number(nowOption)) ? Number(nowOption) : Date.now());
+  const windowStart = now - 7 * 24 * 60 * 60 * 1000;
+  const windowLabel = `${formatDayKey(windowStart)} - ${formatDayKey(now)}`;
 
   // Weekly Summary
-  if (data.weeklySummary) {
+  if (activityRows?.length) {
+    // Kaydırılmış son 7 gün kullanılır: takvim haftası Pazartesi günü boş
+    // kaldığı için koça "sıfır antrenman" gidiyordu.
+    const week = rowsWithinLastDays(activityRows, { getTimestamp: activityTimestamp, now });
+    const { runCount, rideCount, swimCount, otherCount } = countActivitiesByType(week);
+    const totalMinutes = Math.round(week.reduce((sum, a) => sum + (numberOrNull(a?.moving_time ?? a?.elapsed_time) || 0), 0) / 60);
+    const totalTss = Math.round(week.reduce((sum, a) => sum + (numberOrNull(a?.icu_training_load ?? a?.training_load) || 0), 0));
+    const totalKm = week.reduce((sum, a) => sum + (numberOrNull(a?.distance) || 0), 0) / 1000;
+    const avgHr = averageOf(week.map(a => numberOrNull(a?.average_heartrate)));
+
+    sections.push(`**Son 7 Gün Antrenman Özeti (${windowLabel})**`);
+    sections.push(`- Toplam aktivite: ${week.length}`);
+    sections.push(`- Toplam süre: ${totalMinutes} dk`);
+    sections.push(`- Toplam mesafe: ${totalKm.toFixed(1)} km`);
+    sections.push(`- Toplam TSS: ${totalTss}`);
+    sections.push(`- Koşu: ${runCount} / Bisiklet: ${rideCount} / Yüzme: ${swimCount} / Diğer: ${otherCount}`);
+    if (avgHr !== null) sections.push(`- Ort. nabız: ${Math.round(avgHr)} bpm`);
+    if (data.weeklySummary?.notes) sections.push(`- Sporcu notu: "${data.weeklySummary.notes}"`);
+  } else if (data.weeklySummary) {
     const ws = data.weeklySummary;
     sections.push(`**Haftalık Özet (${ws.periodStart || ''} - ${ws.periodEnd || ''})**`);
     sections.push(`- Toplam aktivite: ${ws.activityCount || 0}`);
@@ -440,17 +565,26 @@ export function buildDataSummary(data) {
 
   // Wellness Trends
   if (data.wellness?.length) {
-    const recent = data.wellness.slice(-7);
-    const avgSleep = recent.reduce((s, w) => s + (w.sleep_hours || 0), 0) / recent.length;
-    const avgHRV = recent.reduce((s, w) => s + (w.hrv || 0), 0) / recent.length;
-    const avgRHR = recent.reduce((s, w) => s + (w.rhr || 0), 0) / recent.length;
-    const avgFatigue = recent.reduce((s, w) => s + (w.fatigue || 0), 0) / recent.length;
+    // slice(-7) en eski kayıtları veriyordu (liste en yeniden eskiye sıralı);
+    // bu yüzden koç uyku/HRV/RHR için hep "sıfır" görüyordu.
+    const allRows = Array.isArray(data.wellness) ? data.wellness : [];
+    const dated = rowsWithinLastDays(allRows, { getTimestamp: wellnessTimestamp, now });
+    const recent = dated.length
+      ? dated
+      : allRows.filter(row => wellnessTimestamp(row) === null).slice(0, 7);
+    const avgSleep = averageOf(recent.map(sleepHoursOf));
+    const avgHRV = averageOf(recent.map(hrvOf));
+    const avgRHR = averageOf(recent.map(restingHrOf));
+    const avgFatigue = averageOf(recent.map(fatigueOf));
 
     sections.push('\n**Wellness (Son 7 Gün)**');
-    sections.push(`- Ort. uyku: ${avgSleep.toFixed(1)}h`);
-    sections.push(`- Ort. HRV: ${Math.round(avgHRV)} ms`);
-    sections.push(`- Ort. RHR: ${Math.round(avgRHR)} bpm`);
-    sections.push(`- Ort. yorgunluk (1-5): ${avgFatigue.toFixed(1)}`);
+    if (avgSleep !== null) sections.push(`- Ort. uyku: ${avgSleep.toFixed(1)}h`);
+    if (avgHRV !== null) sections.push(`- Ort. HRV: ${Math.round(avgHRV)} ms`);
+    if (avgRHR !== null) sections.push(`- Ort. RHR: ${Math.round(avgRHR)} bpm`);
+    if (avgFatigue !== null) sections.push(`- Ort. yorgunluk (1-5): ${avgFatigue.toFixed(1)}`);
+    if (avgSleep === null && avgHRV === null && avgRHR === null && avgFatigue === null) {
+      sections.push('- Bu dönemde uyku/HRV/dinlenik nabız kaydı yok.');
+    }
   }
 
   // Race Calendar
@@ -525,7 +659,7 @@ async function callLLM({ endpoint, apiKey, model, messages, temperature, maxToke
   if (onProgress) onProgress({ stage: 'request', message: 'Koç notları isteniyor...' });
 
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 60000);
+  const timeout = setTimeout(() => controller.abort(), 120000);
 
   try {
     const response = await fetch(endpoint, {
@@ -562,7 +696,7 @@ async function callLLM({ endpoint, apiKey, model, messages, temperature, maxToke
     return content;
   } catch (err) {
     clearTimeout(timeout);
-    if (err.name === 'AbortError') throw new Error('LLM isteği zaman aşımına uğradı (60s)');
+    if (err.name === 'AbortError') throw new Error('LLM isteği zaman aşımına uğradı (120s)');
     throw err;
   }
 }
@@ -613,10 +747,21 @@ function getDefaultModel() {
  * Build cache key from data
  */
 function buildCacheKey(data, model, temperature) {
+  const recentActivities = Array.isArray(data.activities)
+    ? rowsWithinLastDays(data.activities, { getTimestamp: activityTimestamp })
+    : [];
   const relevant = {
-    ws: data.weeklySummary ? { ac: data.weeklySummary.activityCount, tss: data.weeklySummary.totalTSS, dur: data.weeklySummary.totalDuration } : null,
+    ws: recentActivities.length
+      ? {
+        ac: recentActivities.length,
+        tss: recentActivities.reduce((sum, a) => sum + (numberOrNull(a?.icu_training_load ?? a?.training_load) || 0), 0),
+        dur: recentActivities.reduce((sum, a) => sum + (numberOrNull(a?.moving_time ?? a?.elapsed_time) || 0), 0),
+      }
+      : (data.weeklySummary ? { ac: data.weeklySummary.activityCount, tss: data.weeklySummary.totalTSS, dur: data.weeklySummary.totalDuration } : null),
     lm: data.loadModel?.latest ? { ctl: data.loadModel.latest.ctl, atl: data.loadModel.latest.atl, tsb: data.loadModel.latest.tsb, rr: data.loadModel.rampRate } : null,
-    well: data.wellness?.length ? data.wellness.slice(-7).map(w => ({ s: w.sleep_hours, h: w.hrv, r: w.rhr, f: w.fatigue })) : null,
+    well: data.wellness?.length
+      ? rowsWithinLastDays(data.wellness, { getTimestamp: wellnessTimestamp }).map(w => ({ s: sleepHoursOf(w), h: hrvOf(w), r: restingHrOf(w), f: fatigueOf(w) }))
+      : null,
     races: data.raceCalendar?.length ? data.raceCalendar.filter(r => new Date(r.date) > new Date()).slice(0, 3).map(r => ({ d: r.date, n: r.name })) : null,
     run: data.running?.vdot ? { v: data.running.vdot } : null,
     cyc: data.cycling?.cp ? { cp: data.cycling.cp, wp: data.cycling.wPrime } : null,

@@ -1,4 +1,6 @@
-const DEFAULT_CHAT_TIMEOUT_MS = 60000
+// Akıl yürüten (reasoning) modeller yanıtı uzun bir iç düşünce turundan sonra
+// üretir; 60 saniye bu modeller için yetmiyordu.
+const DEFAULT_CHAT_TIMEOUT_MS = 120000
 const DEFAULT_MODELS_TIMEOUT_MS = 15000
 const MAX_MESSAGES = 40
 const MAX_MESSAGE_LENGTH = 20000
@@ -213,6 +215,18 @@ export function createCoachLlmService({
     }
     content = typeof content === 'string' ? content.trim() : ''
     if (!content) {
+      // Akıl yürüten modeller (örn. NVIDIA Nemotron "super" ailesi) yanıt
+      // bütçesinin tamamını iç düşüncede tüketebilir ve content boş kalır.
+      const finishReason = String(data?.choices?.[0]?.finish_reason || '')
+      const reasoningTokens = Number(
+        data?.usage?.completion_tokens_details?.reasoning_tokens || 0,
+      )
+      if (finishReason === 'length' && reasoningTokens >= maxTokens) {
+        throw createServiceError(
+          'Model yanıta geçemeden token sınırına ulaştı: akıl yürüten bu model için daha geniş bir token bütçesi gerekiyor.',
+          { status: 502, code: 'REASONING_EXHAUSTED' },
+        )
+      }
       throw createServiceError('Model boş yanıt döndürdü.', {
         status: 502,
         code: 'EMPTY_RESPONSE',

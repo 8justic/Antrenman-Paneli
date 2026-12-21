@@ -27,7 +27,7 @@ function formatDistanceMeters(meters) {
  * sonucu en fazla 6.000 karaktere kırpar.
  */
 export function buildCoachChatContext(data = {}, { now = new Date() } = {}) {
-  const summary = String(buildDataSummary(data) || '')
+  const summary = String(buildDataSummary(data, { now }) || '')
   const activities = Array.isArray(data?.activities) ? data.activities : []
   const cutoff = new Date(now.getTime() - COACH_CHAT_RECENT_DAYS * 24 * 60 * 60 * 1000)
 
@@ -84,7 +84,7 @@ export async function sendCoachChatMessage({ content, context } = {}) {
   return requestChat(COACH_CHAT_PATH, {
     method: 'POST',
     body: JSON.stringify({ content, context }),
-    timeoutMs: 75000,
+    timeoutMs: 125000,
   })
 }
 

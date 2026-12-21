@@ -196,6 +196,9 @@ test('POST /api/coach/chat uses the stored provider and ignores body overrides',
   assert.equal(call.config.model, 'model-a')
   assert.equal(call.config.apiKey, 'secret-key')
   assert.equal(call.body.model, 'model-a')
+  // Akıl yürüten modeller (örn. NVIDIA Nemotron) bütçenin tamamını iç düşüncede
+  // harcayıp boş yanıt dönebiliyor; sohbet en yüksek token bütçesini istemeli.
+  assert.equal(call.body.maxTokens, 4000)
   assert.equal(call.body.messages.at(-1).content, 'Merhaba koç')
   assert.match(call.body.messages[0].content, /CTL 60, TSB -5/)
   assert.ok(!text.includes('secret-key'))

@@ -137,6 +137,34 @@ test('complete rejects an empty model answer', async () => {
   )
 })
 
+test('complete explains a reasoning model that used all tokens before answering', async () => {
+  const service = createCoachLlmService({
+    fetchImpl: async () => jsonResponse({
+      choices: [{
+        message: { content: '', reasoning_content: 'çok uzun iç düşünce' },
+        finish_reason: 'length',
+      }],
+      usage: {
+        completion_tokens: 1200,
+        completion_tokens_details: { reasoning_tokens: 1200 },
+      },
+    }),
+  })
+
+  await assert.rejects(
+    () => service.complete(
+      { endpoint: CHAT_ENDPOINT, apiKey: 'k' },
+      { model: 'reasoning-model', messages: [{ role: 'user', content: 'Merhaba' }], maxTokens: 1200 },
+    ),
+    error => {
+      assert.equal(error.status, 502)
+      assert.equal(error.code, 'REASONING_EXHAUSTED')
+      assert.match(error.message, /token/)
+      return true
+    },
+  )
+})
+
 test('complete explains a 404 as an unsupported chat model', async () => {
   const service = createCoachLlmService({
     fetchImpl: async () => jsonResponse({ error: { message: 'not found' } }, { status: 404 }),
