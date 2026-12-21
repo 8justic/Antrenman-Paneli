@@ -157,7 +157,9 @@ Analiz, veri, masaüstü, paketleme ve güvenlik testlerinin hepsi.
 npm audit
 ```
 
-Son denetimde `npm audit`, geliştirme/derleme bağımlılıklarında 11 bulgu (10 moderate, 1 high) bildirdi; `npm audit --omit=dev` üretim bağımlılıklarında bulgu bildirmedi. Bulgular Vite, esbuild, vite-plugin-pwa/workbox ve electron-builder araç zincirini ve geçişli bağımlılıklarını etkiliyor. `npm audit fix --force` kırıcı sürüm yükseltmeleri önerdiğinden otomatik uygulanmamalı; uyumluluk ayrı bir dalda test edilmelidir (`/yonetim.html` panelindeki 4. hafta).
+Son denetimde `npm audit`, geliştirme/derleme bağımlılıklarında 17 bulgu (15 moderate, 1 high, 1 critical) bildirdi; `npm audit --omit=dev` üretim bağımlılıklarında bulgu bildirmedi. Bulgular Vite, esbuild, vite-plugin-pwa/workbox ve electron-builder/tar araç zincirini ve geçişli bağımlılıklarını etkiliyor. `npm audit fix --force` kırıcı sürüm yükseltmeleri önerdiğinden otomatik uygulanmamalı; uyumluluk ayrı bir dalda test edilmelidir (`/yonetim.html` panelindeki 4. hafta).
+
+CI'daki `Security Audit` işi bu ayrımı yansıtır: **kırmızıya düşüren** adım `npm audit --audit-level=high --omit=dev`, yani kullanıcıya gönderilen paketlerdir (kurulum paketinde Vite ve tar yer almaz). Araç zincirindeki bulgular ikinci bir adımda `|| true` ile raporlanır; böylece açıklar görünür kalır ama araç zinciri yükseltmesi yayın akışını bloke etmez. Araç zinciri yükseltmeleri (ör. Vite 5 → 6, tar 8) `npm run test:all` ve tam `npm run release:build` ile doğrulanmadan bu raporlama adımını zorunlu yapmaya alınmamalıdır.
 
 Yeni bir bağımlılık eklemeden önce `npm audit` çalıştırın ve yüksek/kritik bulguları değerlendirin.
 

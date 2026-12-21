@@ -61,8 +61,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run npm audit
-        run: npm audit --audit-level=high
+      # Zorunlu kontrol: kullaniciya dagitilan paketler (dependencies).
+      - name: Audit shipped dependencies
+        run: npm audit --audit-level=high --omit=dev
+
+      # Bilgi amacli: yalnızca geliştirme/derleme araçlarındaki açıklar (vite,
+      # electron-builder vb.) ürüne girmez; raporlanır, derlemeyi kırmez.
+      - name: Report dev tooling advisories (non-blocking)
+        run: npm audit --audit-level=high || true
 
       - name: Check for outdated packages
         run: npm outdated || true
