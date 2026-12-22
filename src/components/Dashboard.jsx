@@ -7,9 +7,6 @@ import WellnessMetricsDetails from './WellnessMetricsDetails'
 import ReadinessDialog from './ReadinessDialog'
 import WatchDashboard from './WatchDashboard'
 import RaceCalendar from './RaceCalendar'
-import ActivityFileUpload from './ActivityFileUpload'
-import ActivityAnalysisView from './ActivityAnalysisView'
-import { analyzeActivity } from '../utils/activityFileAnalyzer'
 import ProviderBadge from './ProviderBadge.jsx'
 import ProviderDropdown from './ProviderDropdown.jsx'
 import SyncButton from './SyncButton.jsx'
@@ -89,8 +86,6 @@ export default function Dashboard({
   const [weeklyRangeEnd, setWeeklyRangeEnd] = useState('')
   const [weeklySummaryError, setWeeklySummaryError] = useState('')
   const [readinessDialogOpen, setReadinessDialogOpen] = useState(false)
-  const [uploadedFiles, setUploadedFiles] = useState([])
-  const [selectedActivity, setSelectedActivity] = useState(null)
 
   useEffect(() => {
     try {
@@ -319,7 +314,6 @@ export default function Dashboard({
         { id: 'shoes', label: 'Ayakkabılar' },
         { id: 'fitness', label: 'Fitness', count: fitnessHistory.length },
         { id: 'wellness', label: 'Wellness', count: wellnessData.length },
-        { id: 'local-files', label: 'Yerel Dosyalar', count: uploadedFiles.length },
       ],
     },
     {
@@ -651,68 +645,6 @@ export default function Dashboard({
               </div>
             )}
 
-            {activeTab === 'local-files' && (
-              <div className="card">
-                <div className="card-header">
-                  <h2 className="section-title">Yerel Aktivite Dosyaları</h2>
-                  <span className="text-sm text-gray-500">{uploadedFiles.length} dosya · FIT / KML</span>
-                </div>
-                <div className="card-body p-0">
-                  <ActivityFileUpload
-                    onFileAnalyzed={analyzedFiles => {
-                      setUploadedFiles(prev => [...prev, ...analyzedFiles])
-                      if (analyzedFiles.length > 0) {
-                        // Analyze the first file and attach metadata to activity
-                        const analyzed = analyzedFiles[0]
-                        if (analyzed?.session) {
-                          const analysis = analyzeActivity(analyzed)
-                          // Attach analysisMetadata to the activity object
-                          analyzed.analysisMetadata = {
-                            sport: analysis.metrics?.sport,
-                            totalDistance: analysis.metrics?.totalDistance * 1000, // convert to meters
-                            timerTime: analysis.metrics?.timerTime,
-                            elapsedTime: analysis.metrics?.elapsedTime,
-                            maxHeartRate: analysis.metrics?.maxHeartRate,
-                            averageHeartRate: analysis.metrics?.averageHeartRate,
-                            maxCadence: analysis.metrics?.maxCadence,
-                            effectiveCadence: analysis.metrics?.effectiveCadence,
-                            averagePaceSecondsPerKm: analysis.metrics?.averagePaceSecondsPerKm,
-                            ascent: analysis.metrics?.ascent,
-                            descent: analysis.metrics?.descent,
-                            hasTimeData: analysis.metrics?.hasTimeData,
-                            hasHeartRate: analysis.metrics?.hasHeartRate,
-                            hasPower: analysis.metrics?.hasPower,
-                            cadenceCoveragePercent: analysis.metrics?.cadenceCoveragePercent,
-                          }
-                        }
-                        setSelectedActivity(analyzedFiles[0])
-                      }
-                    }}
-                    acceptMultiple
-                  />
-                  {uploadedFiles.length > 0 && (
-                    <div className="mt-6">
-                      <h3 className="text-sm font-medium text-gray-700 mb-3">Aktivite Seçin</h3>
-                      <div className="flex gap-2 overflow-x-auto pb-2">
-                        {uploadedFiles.map((file, index) => (
-                          <button
-                            key={index}
-                            type="button"
-                            className={`btn btn-sm ${selectedActivity === file ? 'btn-primary' : 'btn-secondary'} whitespace-nowrap`}
-                            onClick={() => setSelectedActivity(file)}
-                          >
-                            {file.source}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                  {selectedActivity && (
-                    <ActivityAnalysisView activity={selectedActivity} />
-                  )}
-                </div>
-              </div>
-            )}
           </section>
         </div>
       </main>

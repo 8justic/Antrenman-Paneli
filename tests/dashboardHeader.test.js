@@ -56,3 +56,24 @@ test('Dashboard passes open state to ReadinessDialog so the physician note can r
     'ReadinessDialog must receive open={readinessDialogOpen}',
   )
 })
+
+test('Yerel Dosyalar sekmesi ve FIT/KML yükleme bileşenleri kaldırıldı', async () => {
+  const dashboard = await fs.readFile(path.resolve('src/components/Dashboard.jsx'), 'utf8')
+  assert.equal(dashboard.includes('local-files'), false)
+  assert.equal(dashboard.includes('Yerel Dosyalar'), false)
+  assert.equal(dashboard.includes('ActivityFileUpload'), false)
+  assert.equal(dashboard.includes('ActivityAnalysisView'), false)
+  assert.equal(dashboard.includes('analyzeActivity'), false)
+
+  // Sekmeye bağlı bileşenler ve kopya FIT/KML çözümleyicisi de kaldırılmalı.
+  // Plan içe/dışa aktarımının kullandığı src/utils/fitParser.js bilinçli olarak korunuyor.
+  for (const removed of [
+    'src/components/ActivityFileUpload.jsx',
+    'src/components/ActivityAnalysisView.jsx',
+    'src/utils/activityFileAnalyzer.js',
+    'src/components/ActivityFiles.css',
+  ]) {
+    await assert.rejects(fs.access(path.resolve(removed)), `${removed} hâlâ duruyor`)
+  }
+  await assert.doesNotReject(fs.access(path.resolve('src/utils/fitParser.js')))
+})
