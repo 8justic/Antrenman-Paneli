@@ -1648,6 +1648,7 @@ td .tag {
 }
 
 .distribution-week-bar {
+  display: flex;
   flex: 1;
   height: 6px;
   background: var(--color-neutral-200);
@@ -1667,6 +1668,7 @@ td .tag {
 .distribution-week-bar .distribution-segment:only-child { border-radius: var(--radius-full); }
 
 .distribution-week-empty {
+  flex: 1;
   height: 6px;
   background: var(--color-neutral-200);
   border-radius: var(--radius-full);
@@ -1733,6 +1735,7 @@ td .tag {
   display: block;
   height: 100%;
   border-radius: var(--radius-full);
+  background: var(--color-brand-500);
 }
 
 .distribution-mix-value {
