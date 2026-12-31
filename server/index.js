@@ -2,6 +2,7 @@ import 'dotenv/config'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { getCredentialPaths } from './appPaths.js'
+import { ensureShareTokenSecret } from './shareSecret.js'
 import { createCredentialEncryption } from './credentialEncryption.js'
 import { createCredentialStore, migrateLegacyCredentials } from './credentialStore.js'
 import { createCoachConfigStore } from './coachConfigStore.js'
@@ -11,12 +12,11 @@ import { startDashboardServer } from './start.js'
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
-// Validate SHARE_TOKEN_SECRET in production
-if (process.env.NODE_ENV === 'production' && !process.env.SHARE_TOKEN_SECRET) {
-  console.error('HATA: SHARE_TOKEN_SECRET ortam değişkeni production ortamında zorunludur.')
-  console.error('Lütfen .env dosyasında veya sistem ortam değişkenlerinde tanımlayın.')
-  process.exit(1)
-}
+/**
+ * SHARE_TOKEN_SECRET hijyeni (K1) — asıl iş server/shareSecret.js içinde.
+ * Burada erken (sunucu kurulmadan önce) çağrılır ki zayıf sır gürültüyle reddedilsin.
+ */
+ensureShareTokenSecret({ directory: getCredentialPaths({ rootDir }).directory, logger: console, exitOnWeak: true })
 
 const port = Number(process.env.PORT || 8787)
 const intervalsApiBaseUrl = String(process.env.INTERVALS_API_BASE_URL || 'https://intervals.icu/api/v1')

@@ -30,12 +30,27 @@ jobs:
       - name: Run release-critical tests
         run: node --test tests/weatherForecast.test.js tests/weatherUI.test.js tests/releaseScripts.test.js
 
+      - name: Enforce release secrets
+        shell: bash
+        env:
+          HAS_SHARE_SECRET: ${{ secrets.SHARE_TOKEN_SECRET != '' && 'ok' || 'missing' }}
+          HAS_ENCRYPTION_SECRET: ${{ secrets.CREDENTIAL_ENCRYPTION_KEY != '' && 'ok' || 'missing' }}
+        run: |
+          # K2: Yayınlanan kurulumlar repoda yazılı bir yedek sırla imzalanmamalı.
+          # GitHub → Settings → Secrets and variables → Actions altında
+          # SHARE_TOKEN_SECRET ve CREDENTIAL_ENCRYPTION_KEY tanımlı olmalı:
+          #   node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+          # Bu adıçı kaldırırsanız masaüstü uygulaması ilk açılışta kurulum-başına
+          # kendi sırrını üretir (share-token.key) — güvenli, ama üretilen paylaşım
+          # linkleri yalnız o kurulumda geçerli olur.
+          if [ "$HAS_SHARE_SECRET" != "ok" ]; then echo "::error::SHARE_TOKEN_SECRET tanımlı değil — release üretimi durduruldu."; exit 1; fi
+          if [ "$HAS_ENCRYPTION_SECRET" != "ok" ]; then echo "::error::CREDENTIAL_ENCRYPTION_KEY tanımlı değil — release üretimi durduruldu."; exit 1; fi
+
       - name: Build release artifacts
         run: npm run release:build
         env:
-          SHARE_TOKEN_SECRET: ${{ secrets.SHARE_TOKEN_SECRET || 'test-secret-for-ci-only-32chars!!' }}
-          VITE_SHARE_TOKEN_SECRET: ${{ secrets.VITE_SHARE_TOKEN_SECRET || 'test-secret-for-ci-only-32chars!!' }}
-          CREDENTIAL_ENCRYPTION_KEY: ${{ secrets.CREDENTIAL_ENCRYPTION_KEY || 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }}
+          SHARE_TOKEN_SECRET: ${{ secrets.SHARE_TOKEN_SECRET }}
+          CREDENTIAL_ENCRYPTION_KEY: ${{ secrets.CREDENTIAL_ENCRYPTION_KEY }}
           NODE_ENV: production
 
       - name: Publish GitHub release

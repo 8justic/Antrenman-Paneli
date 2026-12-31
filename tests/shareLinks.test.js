@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import crypto from 'node:crypto'
 import fs from 'node:fs/promises'
 import http from 'node:http'
 import net from 'node:net'
@@ -20,9 +21,12 @@ import {
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const TEST_KEY = 'c'.repeat(64)
 
-// Node tarafında verifyShareToken'ın kullandığı secret (localStorage yok).
-// Sunucu alt sürecine de aynı değeri geçiyoruz ki imzalar eşleşsin.
-const SHARE_TOKEN_SECRET = process.env.SHARE_TOKEN_SECRET || 'dev-secret-change-in-production'
+// Test sırrı: bilinen/örnek bir değer DEĞİL, koşu başına rastgele. Böylece testler
+// "herkesin bildiği bir sırla imzalama" yoluna asla düşmez (K1) ve sahte token
+// üretimi yanlış sırla denendiğinde gerçekten reddedilir.
+const SHARE_TOKEN_SECRET = process.env.SHARE_TOKEN_SECRET || crypto.randomBytes(32).toString('hex')
+// Modül sırrını tembel çözüyor; ilk imzadan önce açıkça bağlayalım.
+setShareTokenSecret(SHARE_TOKEN_SECRET)
 
 async function getAvailablePort() {
   const server = net.createServer()

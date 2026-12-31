@@ -37,10 +37,11 @@ jobs:
       - name: Build production
         run: npm run build
         env:
-          # Provide dummy values for production build
-          SHARE_TOKEN_SECRET: ${{ secrets.SHARE_TOKEN_SECRET || 'test-secret-for-ci-only-32chars!!' }}
-          VITE_SHARE_TOKEN_SECRET: ${{ secrets.VITE_SHARE_TOKEN_SECRET || 'test-secret-for-ci-only-32chars!!' }}
-          CREDENTIAL_ENCRYPTION_KEY: ${{ secrets.CREDENTIAL_ENCRYPTION_KEY || 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }}
+          # Sır REPO'DA YAZILI BİR YEDEK DEĞERLE DOLDURULMAZ (K2). CI'da secret
+          # tanımlı değilse boş kalır; uygulama o durumda kendi rastgele sırrını üretir.
+          # Yayın artefaktları için gerçek sırlar release.yml tarafından zorunlu kılınır.
+          SHARE_TOKEN_SECRET: ${{ secrets.SHARE_TOKEN_SECRET }}
+          CREDENTIAL_ENCRYPTION_KEY: ${{ secrets.CREDENTIAL_ENCRYPTION_KEY }}
           NODE_ENV: production
 
   security-audit:
@@ -97,7 +98,7 @@ jobs:
       - name: Build production on Windows
         run: npm run build
         env:
-          SHARE_TOKEN_SECRET: ${{ secrets.SHARE_TOKEN_SECRET || 'test-secret-for-ci-only-32chars!!' }}
-          VITE_SHARE_TOKEN_SECRET: ${{ secrets.VITE_SHARE_TOKEN_SECRET || 'test-secret-for-ci-only-32chars!!' }}
-          CREDENTIAL_ENCRYPTION_KEY: ${{ secrets.CREDENTIAL_ENCRYPTION_KEY || 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }}
+          # Bilinen yedek sır kullanılmaz (K2): secret yoksa boş geçer.
+          SHARE_TOKEN_SECRET: ${{ secrets.SHARE_TOKEN_SECRET }}
+          CREDENTIAL_ENCRYPTION_KEY: ${{ secrets.CREDENTIAL_ENCRYPTION_KEY }}
           NODE_ENV: production

@@ -1,5 +1,6 @@
 import http from 'node:http'
 import { createDashboardApp } from './app.js'
+import { ensureShareTokenSecret } from './shareSecret.js'
 
 export function startDashboardServer({
   credentialStore,
@@ -19,6 +20,16 @@ export function startDashboardServer({
   port = 0,
   host = '127.0.0.1',
 } = {}) {
+  // Paylaşım token'ları rastgele olmayan bir sırla imzalanmamalı (K1).
+  // Doğrulama yapılıyor; sır DOSYASI YAZILMIYOR: kalıcı üretim yalnız gerçek giriş
+  // noktalarında (server/index.js, electron/main.mjs). Testler ve gömülü kullanım
+  // kullanıcının gerçek veri klasörüne dokunmaz.
+  ensureShareTokenSecret({
+    logger,
+    exitOnWeak: !authToken,
+    persist: false,
+  })
+
   const app = createDashboardApp({
     credentialStore,
     authToken,

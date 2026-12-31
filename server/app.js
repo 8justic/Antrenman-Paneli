@@ -6,7 +6,7 @@ import jwt from 'jwt-simple'
 import helmet from 'helmet'
 import { isAllowedHost, isLocalOrigin, createRateLimiter, requireCsrfHeader, isValidApiKey } from './apiSecurity.js'
 import { buildActivityAnalysis } from '../src/utils/activityAnalysis.js'
-import { generateShareToken, verifyShareToken, checkRouteAllowed } from '../src/utils/shareLinks.js'
+import { generateShareToken, verifyShareToken, checkRouteAllowed, MAX_EXPIRY_DAYS } from '../src/utils/shareLinks.js'
 import { getRunningNews } from './newsFeed.js'
 import { getWeatherForecast } from './weatherService.js'
 import { getRunRepeatShoeInfo } from './runRepeat.js'
@@ -755,7 +755,21 @@ export function createDashboardApp({
       })
     }
 
-    const { expiresInDays = 30, label = 'Paylaşım Linki', routes } = request.body || {}
+    const { expiresInDays = 30, label: rawLabel = 'Paylaşım Linki', routes } = request.body || {}
+    const label = String(rawLabel).slice(0, 80)
+
+    // Girdi doğrulama (Y4): linkin ömrü ve kapsamı istemci keyfine bırakılmaz.
+    if (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > MAX_EXPIRY_DAYS) {
+      return response.status(400).json({
+        error: `Paylaşım süresi 1-${MAX_EXPIRY_DAYS} gün arasında olmalıdır.`,
+        code: 'INVALID_EXPIRY',
+      })
+    }
+    if (routes !== undefined && routes !== null
+      && (!Array.isArray(routes) || routes.some(route => typeof route !== 'string'))) {
+      return response.status(400).json({ error: 'routes bir dizi olmalıdır.', code: 'INVALID_ROUTES' })
+    }
+
     const allowedRoutes = routes || [
       '/api/dashboard',
       '/api/activities',
@@ -793,8 +807,10 @@ export function createDashboardApp({
 
     const verification = verifyShareToken(token)
     if (!verification.valid) {
+      // Ayrıntı yalnız denetim kaydına yazılır; istemciye "imza yanlış / süre doldu"
+      // gibi ayrımlar dönmek, imzayı doğrulayan bir oracle'a dönüşüyordu (K1).
       audit.authFailure(getClientIp(request), `share_token_${verification.error || 'invalid'}`, request.path)
-      return response.status(401).json({ error: verification.error || 'Geçersiz paylaşım bağlantısı.' })
+      return response.status(401).json({ error: 'Geçersiz veya süresi dolmuş paylaşım bağlantısı.' })
     }
 
     const { payload } = verification

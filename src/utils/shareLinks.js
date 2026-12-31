@@ -6,36 +6,60 @@
 import jwt from 'jwt-simple'
 
 const DEFAULT_EXPIRY_DAYS = 30
+export const MAX_EXPIRY_DAYS = 90
 
 /**
- * Resolve share token secret from environment.
- * - Browser (Vite): import.meta.env.VITE_SHARE_TOKEN_SECRET
- * - Server (Node.js): process.env.SHARE_TOKEN_SECRET
- * - Fallback (dev only): 'dev-secret-change-in-production'
- * Production'da bu değeri mutlaka ortam değişkeni olarak ayarlayın.
+ * İmzalama sırrı YALNIZCA sunucuda çözülür.
+ * - Sır, tarayıcı paketine hiçbir şekilde gömülmez (VITE_* okuması bilinçli olarak yok).
+ * - Bilinen/örnek değerler reddedilir; zayıf sır "çalışan ama taklit edilebilir" bir
+ *   oturuma değil, anlaşılır bir hataya dönüşür.
+ * - Sır hiç ayarlanmamışsa süreç başına RASTGELE bir sır üretilir: üretilen linkler
+ *   yeniden başlatınca geçersiz olur. Bilinen bir varsayılanın yerini almaz.
  */
-const getTokenSecret = () => {
-  if (typeof import.meta !== 'undefined' && import.meta.env?.VITE_SHARE_TOKEN_SECRET) {
-    return import.meta.env.VITE_SHARE_TOKEN_SECRET
-  }
-  if (typeof process !== 'undefined' && process.env?.SHARE_TOKEN_SECRET) {
-    return process.env.SHARE_TOKEN_SECRET
-  }
-  if (typeof window !== 'undefined' && localStorage.getItem('share_token_secret')) {
-    return localStorage.getItem('share_token_secret')
-  }
-  const isProduction = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production'
-  if (isProduction) {
-    throw new Error('SHARE_TOKEN_SECRET ortam değişkeni production ortamında zorunludur. Lütfen .env dosyasında veya sistem ortam değişkenlerinde tanımlayın.')
-  }
-  return 'dev-secret-change-in-production'
+export const MIN_SECRET_LENGTH = 32
+
+const WEAK_SECRETS = new Set([
+  'dev-secret-change-in-production',
+  'your_strong_random_secret_here',
+  'your_super_secret_random_string_here_min_32_chars',
+  'test-secret-for-ci-only-32chars!!',
+  'your_64_hex_or_base64_key_here',
+])
+
+let explicitSecret = null
+let ephemeralSecret = null
+
+function randomSecretHex() {
+  const bytes = new Uint8Array(32)
+  globalThis.crypto.getRandomValues(bytes)
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
 }
 
-let TOKEN_SECRET = getTokenSecret()
+export function assertStrongSecret(secret) {
+  const value = String(secret || '').trim()
+  if (!value) throw new Error('SHARE_TOKEN_SECRET boş olamaz.')
+  if (WEAK_SECRETS.has(value) || value.length < MIN_SECRET_LENGTH) {
+    throw new Error(
+      `SHARE_TOKEN_SECRET zayıf veya çok kısa (en az ${MIN_SECRET_LENGTH} karakter, bilinen varsayılan kabul edilmez). `
+      + 'Yeni sır: node -e "console.log(require(\'crypto\').randomBytes(32).toString(\'hex\'))"',
+    )
+  }
+  return value
+}
 
-if (TOKEN_SECRET === 'dev-secret-change-in-production') {
-  const where = typeof window !== 'undefined' ? 'tarayıcı' : 'sunucu'
-  console.warn(`[shareLinks] UYARI: SHARE_TOKEN_SECRET ayarlanmamış (${where}). Geliştirme amaçlı varsayılan değer kullanılıyor. Production'da ortam değişkeni olarak ayarlayın.`)
+function resolveTokenSecret() {
+  if (explicitSecret) return explicitSecret
+  const fromEnv = typeof process !== 'undefined' ? String(process.env?.SHARE_TOKEN_SECRET || '').trim() : ''
+  if (fromEnv) return assertStrongSecret(fromEnv)
+
+  const isServer = typeof window === 'undefined'
+  const isProduction = typeof process !== 'undefined' && process.env?.NODE_ENV === 'production'
+  if (isServer && isProduction) {
+    throw new Error('SHARE_TOKEN_SECRET ortam değişkeni production ortamında zorunludur. Lütfen .env dosyasında veya sistem ortam değişkenlerinde tanımlayın.')
+  }
+  // Geliştirme: kalıcı olmayan, süreç başına rastgele sır.
+  ephemeralSecret ||= randomSecretHex()
+  return ephemeralSecret
 }
 
 /**
@@ -53,6 +77,11 @@ export function generateShareToken(params = {}) {
 
   if (!athleteId) throw new Error('athleteId gerekli')
 
+  // Süresiz/aşırı uzun ömürlü link üretilemez: kaçırılan bir linkin ömrü sınırlı kalır.
+  if (!Number.isInteger(expiresInDays) || expiresInDays < 1 || expiresInDays > MAX_EXPIRY_DAYS) {
+    throw new Error(`expiresInDays 1-${MAX_EXPIRY_DAYS} arasında bir tam sayı olmalıdır.`)
+  }
+
   const now = Math.floor(Date.now() / 1000)
   const expiresAt = now + expiresInDays * 24 * 60 * 60
 
@@ -69,7 +98,7 @@ export function generateShareToken(params = {}) {
       .join(''),
   }
 
-  const token = jwt.encode(payload, TOKEN_SECRET, 'HS256')
+  const token = jwt.encode(payload, resolveTokenSecret(), 'HS256')
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
   const url = `${baseUrl}/shared/${token}`
 
@@ -91,13 +120,17 @@ export function generateShareToken(params = {}) {
  */
 export function verifyShareToken(token) {
   try {
-    const payload = jwt.decode(token, TOKEN_SECRET, false, 'HS256')
+    const payload = jwt.decode(token, resolveTokenSecret(), false, 'HS256')
     const now = Math.floor(Date.now() / 1000)
-    
-    if (payload.exp && payload.exp < now) {
+
+    // Süresiz token kabul edilmez: iptal mekanizması olmadığı için tek sınırlama süredir.
+    if (!payload.exp) {
+      return { valid: false, error: 'Token süresiz olamaz' }
+    }
+
+    if (payload.exp < now) {
       return { valid: false, error: 'Token süresi dolmuş' }
     }
-    
     if (payload.sub !== 'share') {
       return { valid: false, error: 'Geçersiz token türü' }
     }
@@ -134,7 +167,7 @@ export function checkRouteAllowed(payload, route) {
  */
 export function getShareTokenInfo(token) {
   try {
-    const payload = jwt.decode(token, TOKEN_SECRET, false, 'HS256')
+    const payload = jwt.decode(token, resolveTokenSecret(), false, 'HS256')
     return {
       athleteId: payload.athleteId,
       label: payload.label,
@@ -199,18 +232,17 @@ export function parseShareTokenFromUrl(url) {
 }
 
 /**
- * Set custom token secret at runtime (also persisted in the browser).
- * Replaces the module-level secret so subsequent sign/verify calls use it.
+ * Test/iç kullanım: imzalama sırrını açıkça atar.
+ * Sır ASLA tarayıcıda kalıcı depolanmaz (localStorage'a yazılmaz) — yazılırsa
+ * imzalama anahtarı kullanıcı profilinden okunabilir hâle gelir.
  */
 export function setShareTokenSecret(secret) {
-  if (typeof secret !== 'string' || !secret.trim()) {
+  const value = String(secret ?? '').trim()
+  if (!value) {
     throw new Error('Paylaşım token secret boş olamaz')
   }
-  TOKEN_SECRET = secret
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('share_token_secret', secret)
-  }
-  return secret
+  explicitSecret = assertStrongSecret(value)
+  return explicitSecret
 }
 
 /**

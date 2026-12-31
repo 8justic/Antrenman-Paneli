@@ -10,6 +10,7 @@ import { createCoachConfigStore } from '../server/coachConfigStore.js'
 import { createCoachChatStore } from '../server/coachChatStore.js'
 import { startDashboardServer, closeServer } from '../server/start.js'
 import { getCredentialPaths } from '../server/appPaths.js'
+import { ensureShareTokenSecret } from '../server/shareSecret.js'
 import { setupAuthIpc, handleStravaCallback } from './auth-store.mjs'
 import { loadDesktopEnv } from './envLoader.mjs'
 
@@ -143,6 +144,9 @@ async function startDesktop() {
     path.join(process.resourcesPath || '', '.env'),
     path.join(app.getPath('userData'), '.env'),
   ])
+  // Paylaşım linkleri repoda yazılı bir sırla imzalanmasın (K1): .env'de zayıf/boş
+  // değer varsa yok sayılır, veri dizininde kurulum-başına kalıcı bir sır üretilir.
+  ensureShareTokenSecret({ directory: credentialPaths.directory, logger: console, exitOnWeak: false })
   console.log('[main] startDesktop: creating credential store...')
   credentialStore = await createStore()
   const coachConfigStore = await createCoachStore()
